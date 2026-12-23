@@ -1,31 +1,31 @@
-# Поломка 08: перезапуски при медленном старте
+# Failure 08: restarts during a slow startup
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/08-liveness/broken.yaml
 kubectl get pod -n lessons b08-slow
 ```
 
-Симптом (подожди 45 секунд):
+Symptom (wait 45 seconds):
 
 ```text
 NAME       READY   STATUS             RESTARTS     AGE
 b08-slow   0/1     CrashLoopBackOff   3 (7s ago)   45s
 ```
 
-STATUS может быть и `Running`. Главное: растет `RESTARTS`.
+STATUS can also be `Running`. The key sign: `RESTARTS` grows.
 
-## Подсказки
+## Hints
 
-1. Приложение само не падает. Кто его убивает?
-2. Читай события.
-3. Сколько секунд оно стартует? Сколько ждет probe?
+1. The application does not crash by itself. Who kills it?
+2. Read the events.
+3. How many seconds does it need to start? How long does the probe wait?
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl describe pod -n lessons b08-slow | tail -8
@@ -39,15 +39,15 @@ Normal   Killing    kubelet  Container app failed liveness probe, will be restar
 warming up for 20 seconds
 ```
 
-В логах нет `started`: приложение не дожило.
+There is no `started` in the logs: the application did not live that long.
 
-### Почему
+### Why
 
-Старт длится 20 секунд. Liveness проверяет каждые 3 секунды и сдается после 2 неудач. Kubelet убивает контейнер примерно на 6-й секунде.
+Startup takes 20 seconds. The liveness probe checks every 3 seconds and gives up after 2 failures. The kubelet kills the container at about the 6th second.
 
-### Исправление
+### Fix
 
-`startupProbe` дает время на старт. Liveness начинает работать после нее.
+A `startupProbe` gives the application time to start. The liveness probe begins after it.
 
 ```bash
 kubectl delete -n lessons -f broken/08-liveness/broken.yaml
@@ -62,14 +62,14 @@ NAME       READY   STATUS    RESTARTS   AGE
 b08-slow   1/1     Running   0          37s
 ```
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- JVM сервисы (Kafka, Trino, Spark History Server) стартуют долго.
-- Тяжелый запрос тормозит ответ на liveness, и pod убивают посреди работы.
+- JVM services (Kafka, Trino, Spark History Server) take a long time to start.
+- A heavy query slows down the liveness response, and the pod is killed in the middle of the work.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/08-liveness/fixed.yaml --ignore-not-found

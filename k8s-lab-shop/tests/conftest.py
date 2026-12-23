@@ -4,7 +4,6 @@ import uuid
 
 import psycopg
 import pytest
-
 from app.db import create_pool
 from app.migrate import migrate
 

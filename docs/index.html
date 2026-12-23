@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>k8s-lab runbook</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="How to run a data platform on local Kubernetes: shop, Kafka, ClickHouse, dbt and Airflow"><title>k8s-lab runbook</title>
 <style>
 :root{color-scheme:light dark;--bg:#f7f7f4;--card:#fff;--ink:#1d2430;--mute:#5d6675;--line:#dcdfe4;--a:#1f5fbf;--code:#eef1f5}
 @media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#a0a9b8;--line:#343a45;--a:#82b1ff;--code:#272c35}}
@@ -10,80 +10,74 @@ section{background:var(--card);border:1px solid var(--line);border-radius:12px;p
 code,pre{font:14px/1.6 ui-monospace,Menlo,monospace}code{background:var(--code);padding:1px 5px;border-radius:4px}pre{position:relative;background:var(--code);border-radius:8px;padding:12px 80px 12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}pre code{background:none;padding:0}
 button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 14px;cursor:pointer}button[aria-pressed=true]{border-color:var(--a);color:var(--a);font-weight:600}pre button{position:absolute;top:6px;right:6px;font-size:13px;padding:2px 9px}
 .wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:600}
-html[lang=en] [data-l=ru],html[lang=ru] [data-l=en]{display:none}
+.map{width:100%;height:auto;display:block;margin:18px 0}
 </style></head><body>
-<header><div><b>k8s-lab runbook</b><span><button id="en">English</button> <button id="ru">Русский</button></span></div></header><main>
-<h1><span data-l="en">Run the lab</span><span data-l="ru">Как запустить лабораторию</span></h1>
-<p class="mute"><span data-l="en">Run all commands in the root folder of the repository.</span><span data-l="ru">Все команды запускай в корневой папке репо.</span> <a href="https://github.com/aglivin/k8s-lab">github.com/aglivin/k8s-lab</a></p>
+<header><div><b>k8s-lab runbook</b><a href="https://github.com/aglivin/k8s-lab">GitHub</a></div></header><main>
+<h1>Run the lab</h1>
+<p class="mute">Run all commands in the root folder of the repository. <a href="https://github.com/aglivin/k8s-lab">github.com/aglivin/k8s-lab</a></p>
+<a href="diagrams/architecture.svg"><img class="map" src="diagrams/architecture.svg" alt="Platform architecture"></a>
 
-<section><h2><span data-l="en">1. Start and stop every day</span><span data-l="ru">1. Включить и выключить</span></h2>
-<p data-l="en">Start Docker, then the cluster. Everything is ready after about two minutes. Your data is still there.</p><p data-l="ru">Включи Docker, потом кластер. Всё готово примерно через две минуты. Данные на месте.</p>
+<section><h2>1. Start and stop every day</h2>
+<p>Start Docker, then the cluster. Everything is ready after about two minutes. Your data is still there.</p>
 <pre><code>docker desktop start
 make start</code></pre>
-<p data-l="en">When you finish, stop the cluster and give the memory back:</p><p data-l="ru">Когда закончил, выключи кластер и освободи память:</p>
+<p>When you finish, stop the cluster and give the memory back:</p>
 <pre><code>make stop
 docker desktop stop</code></pre></section>
 
-<section><h2><span data-l="en">2. First installation</span><span data-l="ru">2. Первая установка</span></h2>
-<p data-l="en">You need Docker Desktop with 20 GB of memory (Settings → Resources). <code>make up</code> takes about 5 minutes when the base images are already on the machine, longer the first time.</p><p data-l="ru">Нужен Docker Desktop с 20 GB памяти (Settings → Resources). <code>make up</code> занимает около 5 минут, если базовые images уже скачаны. Первый раз дольше.</p>
+<section><h2>2. First installation</h2>
+<p>You need Docker Desktop with 20 GB of memory (Settings → Resources). <code>make up</code> takes about 5 minutes when the base images are already on the machine, longer the first time.</p>
 <pre><code>brew install kind kubectl helm k9s uv
 brew install hashicorp/tap/terraform
 git clone https://github.com/aglivin/k8s-lab.git
 cd k8s-lab
 make up</code></pre></section>
 
-<section><h2><span data-l="en">3. Check that it works</span><span data-l="ru">3. Проверить, что всё работает</span></h2>
+<section><h2>3. Check that it works</h2>
 <pre><code>kubectl config use-context kind-k8s-lab
 make status</code></pre>
-<p data-l="en">Good: three nodes are <code>Ready</code>, pods are <code>Running</code> or <code>Completed</code>.</p><p data-l="ru">Хорошо: три nodes в <code>Ready</code>, pods в <code>Running</code> или <code>Completed</code>.</p>
-<div class="wrap"><table><tr><th><span data-l="en">App</span><span data-l="ru">Приложение</span></th><th><span data-l="en">Address</span><span data-l="ru">Адрес</span></th><th><span data-l="en">User</span><span data-l="ru">Логин</span></th></tr>
-<tr><td><span data-l="en">Shop</span><span data-l="ru">Магазин</span></td><td><a href="http://shop.localhost:8080">shop.localhost:8080</a></td><td>–</td></tr>
+<p>Good: three nodes are <code>Ready</code>, pods are <code>Running</code> or <code>Completed</code>.</p>
+<div class="wrap"><table><tr><th>App</th><th>Address</th><th>User</th></tr>
+<tr><td>Shop</td><td><a href="http://shop.localhost:8080">shop.localhost:8080</a></td><td>–</td></tr>
 <tr><td>Airflow</td><td><a href="http://airflow.localhost:8080">airflow.localhost:8080</a></td><td><code>admin</code></td></tr>
 <tr><td>ClickHouse</td><td><a href="http://clickhouse.localhost:8080/play">clickhouse.localhost:8080/play</a></td><td><code>analytics</code></td></tr></table></div>
-<p data-l="en">Passwords: the first line is Airflow, the second is ClickHouse.</p><p data-l="ru">Пароли: первая строка для Airflow, вторая для ClickHouse.</p>
+<p>Passwords: the first line is Airflow, the second is ClickHouse.</p>
 <pre><code>make -C k8s-lab-analytics password</code></pre></section>
 
-<section><h2><span data-l="en">4. Tour in ten minutes</span><span data-l="ru">4. Прогулка за десять минут</span></h2>
-<p data-l="en"><b>Watch pods grow from 2 to 8.</b> Start the load, watch in a second terminal.</p><p data-l="ru"><b>Смотри, как pods растут с 2 до 8.</b> Запусти нагрузку, во втором терминале смотри.</p>
+<section><h2>4. Tour in ten minutes</h2>
+<p><b>Watch pods grow from 2 to 8.</b> Start the load, watch in a second terminal.</p>
 <pre><code>make -C k8s-lab-shop load SECONDS_LOAD=90 RATE=120</code></pre><pre><code>kubectl -n shop get hpa,pods -w</code></pre>
-<p data-l="en"><b>Run the analytics.</b> Airflow starts one pod per dbt model.</p><p data-l="ru"><b>Запусти аналитику.</b> Airflow создаёт pod для каждой dbt-модели.</p>
+<p><b>Run the analytics.</b> Airflow starts one pod per dbt model.</p>
 <pre><code>make -C k8s-lab-analytics dag-run
 kubectl -n airflow get pods -w</code></pre>
-<p data-l="en"><b>See the revenue.</b></p><p data-l="ru"><b>Посмотри выручку.</b></p>
+<p><b>See the revenue.</b></p>
 <pre><code>make -C k8s-lab-analytics query Q="SELECT country, sum(revenue_eur) FROM marts.mart_daily_revenue GROUP BY country"</code></pre></section>
 
-<section><h2><span data-l="en">5. Something is broken</span><span data-l="ru">5. Что-то сломалось</span></h2>
-<p data-l="en">Always the same order: status, events, logs.</p><p data-l="ru">Порядок всегда один: статус, события, логи.</p>
+<section><h2>5. Something is broken</h2>
+<p>Always the same order: status, events, logs.</p>
 <pre><code>kubectl get pods -A
 kubectl -n NAMESPACE describe pod POD
 kubectl -n NAMESPACE logs POD --previous</code></pre>
-<div class="wrap"><table><tr><th><span data-l="en">You see</span><span data-l="ru">Видишь</span></th><th><span data-l="en">Do this</span><span data-l="ru">Сделай</span></th></tr>
+<div class="wrap"><table><tr><th>You see</th><th>Do this</th></tr>
 <tr><td><code>Cannot connect to the Docker daemon</code></td><td><code>docker desktop start</code></td></tr>
-<tr><td><span data-l="en">Pages do not open right after the start</span><span data-l="ru">Страницы не открываются сразу после старта</span></td><td><span data-l="en">Wait two minutes, then <code>make status</code></span><span data-l="ru">Подожди две минуты, потом <code>make status</code></span></td></tr>
-<tr><td><code>OOMKilled</code>, 137</td><td><span data-l="en">Raise the memory limit of the pod</span><span data-l="ru">Подними limit памяти у pod</span></td></tr>
-<tr><td><code>Pending</code></td><td><span data-l="en">Not enough room: check Docker memory, lower the requests</span><span data-l="ru">Не хватает места: проверь память Docker, уменьши requests</span></td></tr>
-<tr><td><code>ImagePullBackOff</code> <span data-l="en">for a lab image</span><span data-l="ru">у image лаборатории</span></td><td><code>make -C k8s-lab-shop image</code><br><code>make -C k8s-lab-analytics images</code></td></tr>
-<tr><td><span data-l="en">Marts are old</span><span data-l="ru">Витрины старые</span></td><td><code>make -C k8s-lab-analytics lag</code>, <span data-l="en">then</span><span data-l="ru">потом</span> <code>dag-run</code></td></tr>
-<tr><td><span data-l="en">Leftovers from the lessons</span><span data-l="ru">Остатки от уроков</span></td><td><code>make -C k8s-lab-platform lesson-clean</code></td></tr></table></div></section>
+<tr><td>Pages do not open right after the start</td><td>Wait two minutes, then <code>make status</code></td></tr>
+<tr><td><code>OOMKilled</code>, 137</td><td>Raise the memory limit of the pod</td></tr>
+<tr><td><code>Pending</code></td><td>Not enough room: check Docker memory, lower the requests</td></tr>
+<tr><td><code>ImagePullBackOff</code> for a lab image</td><td><code>make -C k8s-lab-shop image</code><br><code>make -C k8s-lab-analytics images</code></td></tr>
+<tr><td>Marts are old</td><td><code>make -C k8s-lab-analytics lag</code>, then <code>dag-run</code></td></tr>
+<tr><td>Leftovers from the lessons</td><td><code>make -C k8s-lab-platform lesson-clean</code></td></tr></table></div></section>
 
-<section><h2><span data-l="en">6. Start again from zero, or remove</span><span data-l="ru">6. Начать с нуля или удалить</span></h2>
-<p data-l="en"><b>This deletes all lab data.</b> The code stays. <code>make up</code> builds the lab again.</p><p data-l="ru"><b>Это удалит все данные лаборатории.</b> Код останется. <code>make up</code> построит её снова.</p>
+<section><h2>6. Start again from zero, or remove</h2>
+<p><b>This deletes all lab data.</b> The code stays. <code>make up</code> builds the lab again.</p>
 <pre><code>make -C k8s-lab-platform down
 make up</code></pre></section>
 
-<section><h2><span data-l="en">7. Learn</span><span data-l="ru">7. Учиться</span></h2>
-<p data-l="en">The theory, quizzes and exercises are in Russian.</p>
-<ol><li><a href="k8s-lab-guide-ru.html"><span data-l="en">Guide with theory and quizzes</span><span data-l="ru">Методичка: теория и вопросы</span></a></li>
-<li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-platform/lessons/README.md"><span data-l="en">Eight Kubernetes lessons</span><span data-l="ru">Восемь уроков Kubernetes</span></a></li>
-<li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-platform/broken/README.md"><span data-l="en">Ten broken cases</span><span data-l="ru">Десять поломок</span></a></li>
+<section><h2>7. Learn</h2>
+<ol><li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-platform/lessons/README.md">Eight Kubernetes lessons</a></li>
+<li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-platform/broken/README.md">Ten broken cases</a></li>
 <li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-platform/terraform/STEPS.md">Terraform</a></li>
-<li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-shop/STEPS.md"><span data-l="en">Shop and scaling</span><span data-l="ru">Магазин и масштабирование</span></a>, <a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-shop/oltp-lab/STEPS.md">Postgres</a></li>
+<li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-shop/STEPS.md">Shop and scaling</a>, <a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-shop/oltp-lab/STEPS.md">Postgres</a></li>
 <li><a href="https://github.com/aglivin/k8s-lab/blob/main/k8s-lab-analytics/STEPS.md">ClickHouse, dbt, Airflow</a></li></ol></section>
 </main><script>
-const root=document.documentElement,en=document.getElementById('en'),ru=document.getElementById('ru');
-function show(l){root.lang=l;en.setAttribute('aria-pressed',l==='en');ru.setAttribute('aria-pressed',l==='ru');document.querySelectorAll('pre button').forEach(b=>b.textContent=l==='ru'?'Копия':'Copy');try{localStorage.setItem('k8slab-lang',l)}catch{}}
-document.querySelectorAll('pre').forEach(p=>{const t=p.textContent,b=document.createElement('button');b.onclick=async()=>{try{await navigator.clipboard.writeText(t);b.textContent='✓'}catch{b.textContent='✗'}setTimeout(()=>show(root.lang),1200)};p.append(b)});
-en.onclick=()=>show('en');ru.onclick=()=>show('ru');
-let saved=null;try{saved=localStorage.getItem('k8slab-lang')}catch{}
-const asked=location.hash.slice(1);show(['en','ru'].includes(asked)?asked:saved||(navigator.language.startsWith('ru')?'ru':'en'));
+document.querySelectorAll('pre').forEach(p=>{const t=p.textContent,b=document.createElement('button');b.textContent='Copy';b.onclick=async()=>{try{await navigator.clipboard.writeText(t);b.textContent='✓'}catch{b.textContent='✗'}setTimeout(()=>b.textContent='Copy',1200)};p.append(b)});
 </script></body></html>

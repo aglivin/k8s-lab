@@ -22,4 +22,4 @@ make password
 | `airflow/` | image, DAG `shop_analytics`, Helm values, metadata Postgres |
 | `compare/` | same questions on Postgres and ClickHouse with 5 million rows |
 
-Hands-on guide in Russian: [STEPS.md](STEPS.md), [compare/STEPS.md](compare/STEPS.md).
+Hands-on: [STEPS.md](STEPS.md), [compare/STEPS.md](compare/STEPS.md).

@@ -1,0 +1,246 @@
+{
+  "name": "order-flow",
+  "aria": "One order from the request to the revenue mart, and what happens when a part fails",
+  "width": 1200,
+  "height": 412,
+  "lanes": [
+    {
+      "label": "Happy path",
+      "x": 8,
+      "y": 14,
+      "w": 1184,
+      "h": 120,
+      "color": "az"
+    },
+    {
+      "label": "Safety net",
+      "x": 8,
+      "y": 146,
+      "w": 1184,
+      "h": 120,
+      "color": "#34d399"
+    },
+    {
+      "label": "Failure",
+      "x": 8,
+      "y": 278,
+      "w": 1184,
+      "h": 120,
+      "color": "#f87171"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "req",
+      "x": 30,
+      "y": 56,
+      "w": 190,
+      "h": 52,
+      "title": "POST /orders",
+      "subtitle": "Idempotency-Key header",
+      "color": "az",
+      "href": "blob/main/k8s-lab-shop/app/main.py"
+    },
+    {
+      "id": "tx",
+      "x": 270,
+      "y": 56,
+      "w": 220,
+      "h": 52,
+      "title": "one transaction",
+      "subtitle": "stock, order, items, outbox",
+      "color": "az",
+      "href": "blob/main/k8s-lab-shop/app/orders.py"
+    },
+    {
+      "id": "send",
+      "x": 540,
+      "y": 56,
+      "w": 190,
+      "h": 52,
+      "title": "relay",
+      "subtitle": "sends, then marks sent",
+      "color": "rt",
+      "href": "blob/main/k8s-lab-shop/app/relay.py"
+    },
+    {
+      "id": "topic",
+      "x": 780,
+      "y": 56,
+      "w": 170,
+      "h": 52,
+      "title": "Kafka",
+      "subtitle": "order by customer",
+      "color": "rt",
+      "href": "blob/main/k8s-lab-platform/kafka/topics.yaml"
+    },
+    {
+      "id": "ch",
+      "x": 1000,
+      "y": 56,
+      "w": 170,
+      "h": 52,
+      "title": "ClickHouse",
+      "subtitle": "raw events",
+      "color": "gold",
+      "href": "blob/main/k8s-lab-analytics/clickhouse/sql/01_ingest.sql"
+    },
+    {
+      "id": "idem",
+      "x": 30,
+      "y": 188,
+      "w": 190,
+      "h": 52,
+      "title": "unique key",
+      "subtitle": "retry returns the same order",
+      "color": "#34d399",
+      "href": "blob/main/k8s-lab-shop/migrations/001_init.sql"
+    },
+    {
+      "id": "lock",
+      "x": 270,
+      "y": 188,
+      "w": 220,
+      "h": 52,
+      "title": "SELECT FOR UPDATE",
+      "subtitle": "rows locked in id order",
+      "color": "#34d399",
+      "href": "blob/main/k8s-lab-shop/app/orders.py"
+    },
+    {
+      "id": "outbox",
+      "x": 540,
+      "y": 188,
+      "w": 190,
+      "h": 52,
+      "title": "outbox table",
+      "subtitle": "events wait for Kafka",
+      "color": "#34d399",
+      "href": "blob/main/k8s-lab-shop/migrations/001_init.sql"
+    },
+    {
+      "id": "part",
+      "x": 780,
+      "y": 188,
+      "w": 170,
+      "h": 52,
+      "title": "consumer lag",
+      "subtitle": "analytics catches up",
+      "color": "#34d399",
+      "href": "blob/main/k8s-lab-analytics/Makefile"
+    },
+    {
+      "id": "final",
+      "x": 1000,
+      "y": 188,
+      "w": 170,
+      "h": 52,
+      "title": "FINAL",
+      "subtitle": "one row per event",
+      "color": "#34d399",
+      "href": "blob/main/k8s-lab-analytics/dbt/models/staging/stg_order_events.sql"
+    },
+    {
+      "id": "f1",
+      "x": 30,
+      "y": 320,
+      "w": 190,
+      "h": 52,
+      "title": "client sends twice",
+      "subtitle": "no second order",
+      "color": "#f87171",
+      "href": "blob/main/k8s-lab-shop/tests/test_orders.py"
+    },
+    {
+      "id": "f2",
+      "x": 270,
+      "y": 320,
+      "w": 220,
+      "h": 52,
+      "title": "two buyers, last item",
+      "subtitle": "no oversell",
+      "color": "#f87171",
+      "href": "blob/main/k8s-lab-shop/tests/test_orders.py"
+    },
+    {
+      "id": "f3",
+      "x": 540,
+      "y": 320,
+      "w": 190,
+      "h": 52,
+      "title": "Kafka is down",
+      "subtitle": "orders still accepted",
+      "color": "#f87171",
+      "href": "blob/main/k8s-lab-shop/tests/test_relay.py"
+    },
+    {
+      "id": "f4",
+      "x": 780,
+      "y": 320,
+      "w": 170,
+      "h": 52,
+      "title": "ClickHouse is down",
+      "subtitle": "shop does not notice",
+      "color": "#f87171",
+      "href": "blob/main/k8s-lab-analytics/STEPS.md"
+    },
+    {
+      "id": "f5",
+      "x": 1000,
+      "y": 320,
+      "w": 170,
+      "h": 52,
+      "title": "event sent twice",
+      "subtitle": "revenue counts once",
+      "color": "#f87171",
+      "href": "blob/main/k8s-lab-analytics/dbt/tests/assert_revenue_not_doubled.sql"
+    }
+  ],
+  "edges": [
+    {
+      "from": "req",
+      "to": "tx",
+      "kind": "az"
+    },
+    {
+      "from": "tx",
+      "to": "send",
+      "kind": "rt"
+    },
+    {
+      "from": "send",
+      "to": "topic",
+      "kind": "rt"
+    },
+    {
+      "from": "topic",
+      "to": "ch",
+      "kind": "rt"
+    },
+    {
+      "from": "f1",
+      "to": "idem",
+      "kind": "ci"
+    },
+    {
+      "from": "f2",
+      "to": "lock",
+      "kind": "ci"
+    },
+    {
+      "from": "f3",
+      "to": "outbox",
+      "kind": "ci"
+    },
+    {
+      "from": "f4",
+      "to": "part",
+      "kind": "ci"
+    },
+    {
+      "from": "f5",
+      "to": "final",
+      "kind": "ci"
+    }
+  ]
+}

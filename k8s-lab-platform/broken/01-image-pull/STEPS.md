@@ -1,31 +1,31 @@
-# Поломка 01: pod не запускается
+# Failure 01: the pod does not start
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/01-image-pull/broken.yaml
 kubectl get pod -n lessons b01-image
 ```
 
-Симптом (подожди 30 секунд):
+Symptom (wait 30 seconds):
 
 ```text
 NAME        READY   STATUS         RESTARTS   AGE
 b01-image   0/1     ErrImagePull   0          30s
 ```
 
-STATUS чередуется: `ErrImagePull` и `ImagePullBackOff`.
+STATUS alternates between `ErrImagePull` and `ImagePullBackOff`.
 
-## Подсказки
+## Hints
 
-1. Контейнер не стартовал, поэтому логов нет.
-2. Смотри события pod внизу `describe`.
-3. Прочитай имя образа по буквам.
+1. The container never started, so there are no logs.
+2. Read the pod events at the bottom of `describe`.
+3. Read the image name letter by letter.
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl describe pod -n lessons b01-image | tail -8
@@ -38,11 +38,11 @@ Normal   BackOff  kubelet  Back-off pulling image "nginx:1.29.0-alpin"
 Warning  Failed   kubelet  Error: ImagePullBackOff
 ```
 
-### Почему
+### Why
 
-В теге опечатка: `alpin` вместо `alpine`. Kubelet не нашел образ. Он повторяет попытки с растущей паузой (`BackOff`).
+The tag has a typo: `alpin` instead of `alpine`. The kubelet did not find the image. It retries with a growing delay (`BackOff`).
 
-### Исправление
+### Fix
 
 ```bash
 kubectl apply -n lessons -f broken/01-image-pull/fixed.yaml
@@ -57,16 +57,16 @@ NAME        READY   STATUS    RESTARTS   AGE
 b01-image   1/1     Running   0          30s
 ```
 
-Поле `image` можно менять у живого pod.
+You can change the `image` field on a live pod.
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- Airflow запускает pod на каждую dbt model. CI не запушил образ с новым тегом: все задачи висят.
-- Нет доступа к private registry: та же ошибка, но в тексте `unauthorized`.
+- Airflow starts a pod for each dbt model. CI did not push the image with the new tag: all tasks hang.
+- No access to a private registry: the same error, but the message says `unauthorized`.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/01-image-pull/fixed.yaml --ignore-not-found

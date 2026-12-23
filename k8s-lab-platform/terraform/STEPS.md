@@ -1,17 +1,17 @@
-# Terraform: руками, шаг за шагом
+# Terraform: hands-on, step by step
 
-Terraform сравнивает три вещи: код, state и реальность. `plan` показывает разницу. `apply` её устраняет.
+Terraform compares three things: code, state and reality. `plan` shows the difference. `apply` removes it.
 
-| Слово | Смысл |
+| Term | Meaning |
 |---|---|
-| provider | плагин, который говорит с API (Azure, Databricks, Kubernetes) |
-| resource | объект, которым управляет Terraform |
-| state | память Terraform: какие объекты он создал |
-| drift | кто-то изменил реальность мимо кода |
+| provider | a plugin that talks to an API (Azure, Databricks, Kubernetes) |
+| resource | an object that Terraform manages |
+| state | Terraform's memory: which objects it created |
+| drift | someone changed reality outside the code |
 
-## Часть 1. Без облака
+## Part 1. Without a cloud
 
-Terraform создаёт два текстовых файла. Открой `00-basics/main.tf` и прочитай его.
+Terraform creates two text files. Open `00-basics/main.tf` and read it.
 
 ```bash
 cd terraform/00-basics
@@ -19,7 +19,7 @@ terraform init
 terraform plan
 ```
 
-Ожидай: `Plan: 3 to add, 0 to change, 0 to destroy.`
+Expect: `Plan: 3 to add, 0 to change, 0 to destroy.`
 
 ```bash
 terraform apply
@@ -27,7 +27,7 @@ cat out/api.txt
 terraform plan
 ```
 
-Напиши `yes`. Второй `plan` покажет `No changes`. Это idempotency: повтор ничего не меняет.
+Type `yes`. The second `plan` shows `No changes`. This is idempotency: running it again changes nothing.
 
 ### State
 
@@ -36,7 +36,7 @@ terraform state list
 terraform state show 'local_file.config["api"]'
 ```
 
-State хранит и секреты открытым текстом. Поэтому он не лежит в git. В команде его держат в Azure Storage с блокировкой.
+State also stores secrets in plain text. That is why it is not in git. A team keeps it in Azure Storage with locking.
 
 ### Drift
 
@@ -47,16 +47,16 @@ terraform apply
 cat out/api.txt
 ```
 
-Terraform видит чужую правку и возвращает файл к коду. `plan` покажет `Plan: 1 to add`.
+Terraform sees the outside edit and restores the file to match the code. `plan` shows `Plan: 1 to add`.
 
-### Replace: самое опасное место
+### Replace: the most dangerous part
 
 ```bash
 terraform plan -var team=shop
 ```
 
-Ожидай: `must be replaced`, `forces replacement`, `Plan: 2 to add, 0 to change, 2 to destroy.`
-Для файла это безопасно. Для базы данных это потеря данных. Всегда ищи слово `replaced` в plan.
+Expect: `must be replaced`, `forces replacement`, `Plan: 2 to add, 0 to change, 2 to destroy.`
+For a file this is safe. For a database it means data loss. Always search the plan for the word `replaced`.
 
 ### for_each
 
@@ -64,15 +64,15 @@ terraform plan -var team=shop
 terraform plan -var 'services=["api","worker","relay"]'
 ```
 
-Ожидай: `Plan: 1 to add`. Старые файлы не меняются.
+Expect: `Plan: 1 to add`. The existing files do not change.
 
 ```bash
 terraform destroy
 ```
 
-## Часть 2. Кластер
+## Part 2. Cluster
 
-Прочитай `01-cluster/main.tf`. Он создаёт один control plane и два worker. Порт 8080 на Mac ведёт на порт 30080 в кластере.
+Read `01-cluster/main.tf`. It creates one control plane and two workers. Port 8080 on your Mac leads to port 30080 in the cluster.
 
 ```bash
 cd ../01-cluster
@@ -80,13 +80,13 @@ terraform plan
 terraform output
 ```
 
-Ожидай: `No changes` и `context = "kind-k8s-lab"`.
+Expect: `No changes` and `context = "kind-k8s-lab"`.
 
-## Часть 3. Платформа
+## Part 3. Platform
 
-Прочитай `02-platform`: `namespaces.tf`, `credentials.tf`, `helm.tf`.
+Read these files in `02-platform`: `namespaces.tf`, `credentials.tf`, `helm.tf`.
 
-Сделай drift в живом кластере:
+Create drift in the live cluster:
 
 ```bash
 cd ../02-platform
@@ -95,18 +95,18 @@ terraform plan
 terraform apply
 ```
 
-Ожидай: `"managed-by" = "me" -> "terraform"` и `Plan: 0 to add, 1 to change, 0 to destroy.`
+Expect: `"managed-by" = "me" -> "terraform"` and `Plan: 0 to add, 1 to change, 0 to destroy.`
 
-## Вопросы себе
+## Questions for yourself
 
-1. Почему кластер и платформа лежат в разных папках?
-2. Что случится, если удалить файл state и запустить `apply`?
-3. Чем `apply` в Terraform похож на `kubectl apply`, а чем нет?
+1. Why are the cluster and the platform in different folders?
+2. What happens if you delete the state file and run `apply`?
+3. How is Terraform `apply` like `kubectl apply`, and how is it different?
 
-<details><summary>Ответы</summary>
+<details><summary>Answers</summary>
 
-1. У них разная жизнь. Provider `kubernetes` требует готовый кластер. Ошибка в платформе не заденет кластер.
-2. Terraform забудет свои объекты и захочет создать их снова. Получишь ошибку `already exists`.
-3. Оба сравнивают желаемое с реальным. Terraform делает это только при запуске. Kubernetes делает это постоянно.
+1. They have different lifecycles. The `kubernetes` provider needs a ready cluster. A mistake in the platform does not touch the cluster.
+2. Terraform forgets its objects and wants to create them again. You get an `already exists` error.
+3. Both compare the desired state with the actual state. Terraform does it only when you run it. Kubernetes does it all the time.
 
 </details>

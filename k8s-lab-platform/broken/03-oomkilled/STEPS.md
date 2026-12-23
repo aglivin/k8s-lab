@@ -1,29 +1,29 @@
-# Поломка 03: контейнер убит
+# Failure 03: the container is killed
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/03-oomkilled/broken.yaml
 kubectl get pod -n lessons b03-oom
 ```
 
-Симптом (подожди 30 секунд):
+Symptom (wait 30 seconds):
 
 ```text
 NAME      READY   STATUS      RESTARTS      AGE
 b03-oom   0/1     OOMKilled   2 (29s ago)   30s
 ```
 
-## Подсказки
+## Hints
 
-1. Логи почти пустые: процесс не успел ничего сказать.
-2. Смотри `Last State` и `Exit Code`.
-3. Сравни объем данных и `limits.memory`.
+1. The logs are almost empty: the process had no time to say anything.
+2. Look at `Last State` and `Exit Code`.
+3. Compare the data size with `limits.memory`.
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl describe pod -n lessons b03-oom | grep -A6 'Last State'
@@ -35,15 +35,15 @@ kubectl describe pod -n lessons b03-oom | grep -A6 'Last State'
       Exit Code:    137
 ```
 
-137 = 128 + 9. Сигнал 9 это `SIGKILL`.
+137 = 128 + 9. Signal 9 is `SIGKILL`.
 
-### Почему
+### Why
 
-Программа грузит 60 MB в память. Лимит 32Mi. Ядро Linux убивает процесс при превышении лимита.
+The program loads 60 MB into memory. The limit is 32Mi. The Linux kernel kills a process that exceeds the limit.
 
-### Исправление
+### Fix
 
-Подними лимит или обрабатывай данные частями. Здесь мы подняли лимит.
+Raise the limit or process the data in chunks. Here we raised the limit.
 
 ```bash
 kubectl delete -n lessons -f broken/03-oomkilled/broken.yaml
@@ -58,16 +58,16 @@ loading 60 MB into memory
 done
 ```
 
-`done` появляется через пару секунд. Если его нет, повтори `logs`.
+`done` appears after a couple of seconds. If it is not there, run `logs` again.
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- Spark executor: `OOMKilled`, exit 137, stage повторяется. Память вне heap тоже считается (`memoryOverhead`).
-- `pandas` читает большой файл целиком в pod Airflow.
+- Spark executor: `OOMKilled`, exit 137, the stage is retried. Off-heap memory also counts (`memoryOverhead`).
+- `pandas` reads a whole large file in an Airflow pod.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/03-oomkilled/fixed.yaml --ignore-not-found

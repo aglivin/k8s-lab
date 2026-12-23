@@ -1,10 +1,10 @@
-# 06. StatefulSet и PVC
+# 06. StatefulSet and PVC
 
-**Цель:** сохранить данные после удаления pod.
+**Goal:** keep data after you delete the pod.
 
-PVC это заявка на диск. PV это сам диск. StatefulSet дает pod постоянное имя и свой PVC.
+A PVC is a request for a disk. A PV is the disk itself. A StatefulSet gives a pod a stable name and its own PVC.
 
-1. Создай ресурсы.
+1. Create the resources.
 
 ```bash
 kubectl apply -n lessons -f lessons/06-storage/
@@ -20,9 +20,9 @@ NAME                                 STATUS   VOLUME                            
 persistentvolumeclaim/data-store-0   Bound    pvc-ae3e8e96-f3f2-48c3-b101-4cc8e27a85bd   100Mi      RWO            standard
 ```
 
-`get pv` покажет и диск Kafka. Не трогай его.
+`get pv` also shows the Kafka disk. Do not touch it.
 
-2. Запиши файл, удали pod, прочитай файл.
+2. Write a file, delete the pod, read the file.
 
 ```bash
 kubectl exec -n lessons store-0 -- sh -c 'echo important-data > /data/file.txt'
@@ -37,9 +37,9 @@ pod/store-0 condition met
 important-data
 ```
 
-Pod новый, имя и диск прежние.
+The pod is new. The name and the disk are the same.
 
-3. Удали StatefulSet и посмотри на PVC.
+3. Delete the StatefulSet and look at the PVC.
 
 ```bash
 kubectl delete -n lessons -f lessons/06-storage/
@@ -51,8 +51,8 @@ NAME           STATUS   VOLUME                                     CAPACITY
 data-store-0   Bound    pvc-ae3e8e96-f3f2-48c3-b101-4cc8e27a85bd   100Mi
 ```
 
-Kubernetes нарочно оставляет диск. Так ты не теряешь базу случайно.
+Kubernetes keeps the disk on purpose. This way you do not lose a database by accident.
 
-**Вопрос:** что увидит новый StatefulSet `store`, если PVC не удалить?
+**Question:** what will a new StatefulSet `store` see if you do not delete the PVC?
 
-**Уборка:** `kubectl delete pvc -n lessons data-store-0`
+**Cleanup:** `kubectl delete pvc -n lessons data-store-0`

@@ -1,0 +1,2008 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>K8s Lab: уроки</title><style>*{box-sizing:border-box}:root{color-scheme:light dark;--bg:#f7f7f4;--card:#fff;--ink:#1d2430;--mute:#5d6675;--line:#dcdfe4;--a:#1f5fbf;--code:#eef1f5}@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#a0a9b8;--line:#343a45;--a:#82b1ff;--code:#272c35}}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;display:grid;grid-template-columns:280px minmax(0,1fr)}nav{position:sticky;top:0;height:100vh;overflow:auto;padding:20px 14px;border-right:1px solid var(--line);font-size:15px}nav a{display:block;padding:5px 8px;color:var(--ink);text-decoration:none}main{max-width:920px;padding:24px}section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin:0 0 24px}a{color:var(--a)}.mute{color:var(--mute);margin:0}code,pre{font:14px/1.55 ui-monospace,Menlo,monospace}code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}pre{background:var(--code);padding:12px 14px;border-radius:8px;overflow-x:auto}pre code{padding:0;overflow-wrap:normal}table{display:block;overflow-x:auto;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:7px 14px 7px 0;text-align:left;vertical-align:top}summary{cursor:pointer;color:var(--a);font-weight:600}@media(max-width:800px){body{display:block}nav{position:static;height:auto;border:0}main{padding:12px}}</style></head><body><nav><a href="k8s-lab-guide-ru.html"><b>← Методичка</b></a><a href="#p0">Уроки Kubernetes</a><a href="#p1">01. Pod</a><a href="#p2">02. Deployment</a><a href="#p3">03. Service</a><a href="#p4">04. Ingress</a><a href="#p5">05. ConfigMap и Secret</a><a href="#p6">06. StatefulSet и PVC</a><a href="#p7">07. Requests, limits и HPA</a><a href="#p8">08. Job и CronJob</a><a href="#p9">Поломки</a><a href="#p10">Поломка 01: pod не запускается</a><a href="#p11">Поломка 02: pod постоянно перезапускается</a><a href="#p12">Поломка 03: контейнер убит</a><a href="#p13">Поломка 04: pod вечно Pending</a><a href="#p14">Поломка 05: контейнер не создается</a><a href="#p15">Поломка 06: pod работают, а Service не отвечает</a><a href="#p16">Поломка 07: Running, но 0/1</a><a href="#p17">Поломка 08: перезапуски при медленном старте</a><a href="#p18">Поломка 09: диск не выдается</a><a href="#p19">Поломка 10: Forbidden</a><a href="#p20">Terraform: руками, шаг за шагом</a><a href="#p21">Shop в Kubernetes: шаги руками</a><a href="#p22">Postgres руками: что такое OLTP</a><a href="#p23">Аналитика: шаг за шагом</a><a href="#p24">Postgres и ClickHouse: один вопрос, две базы</a></nav><main><section id="p0"><p class="mute"><code>k8s-lab-platform/lessons/README.md</code></p><h2>Уроки Kubernetes</h2>
+<p>Перед первым уроком выполни один раз:</p>
+<pre><code class="language-bash">kubectl config use-context kind-k8s-lab
+cd k8s-lab-platform
+</code></pre>
+<ul>
+<li>Набирай все команды из папки <code>k8s-lab-platform</code>.</li>
+<li>Все учебные ресурсы живут в namespace <code>lessons</code>.</li>
+<li>Иди по порядку. В каждой папке есть <code>STEPS.md</code>.</li>
+<li>Имена pod, IP и возраст у тебя будут другими. Это нормально.</li>
+<li>Убрать все учебное: <code>make lesson-clean</code>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Урок</th>
+<th>Одна новая идея</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01-pod</td>
+<td>Pod: минимальная единица запуска</td>
+</tr>
+<tr>
+<td>02-deployment</td>
+<td>Копии, self-healing, rolling update, rollback</td>
+</tr>
+<tr>
+<td>03-service</td>
+<td>Один адрес для многих pod</td>
+</tr>
+<tr>
+<td>04-ingress</td>
+<td>Вход в кластер по HTTP</td>
+</tr>
+<tr>
+<td>05-config-secret</td>
+<td>Настройки и пароли отдельно от образа</td>
+</tr>
+<tr>
+<td>06-storage</td>
+<td>Данные переживают pod</td>
+</tr>
+<tr>
+<td>07-resources-hpa</td>
+<td>Лимиты и автомасштабирование</td>
+</tr>
+<tr>
+<td>08-job-cronjob</td>
+<td>Задачи, которые заканчиваются</td>
+</tr>
+</tbody>
+</table>
+<p>Потом переходи к <code>broken/</code>: там десять поломок.</p></section><section id="p1"><p class="mute"><code>k8s-lab-platform/lessons/01-pod/STEPS.md</code></p><h2>01. Pod</h2>
+<p><strong>Цель:</strong> запустить один контейнер и научиться его смотреть.</p>
+<ol>
+<li>Создай pod.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/01-pod/
+kubectl wait -n lessons --for=condition=Ready pod/hello --timeout=90s
+kubectl get pod -n lessons hello -o wide
+</code></pre>
+<pre><code class="language-text">pod/hello created
+pod/hello condition met
+NAME    READY   STATUS    RESTARTS   AGE   IP           NODE
+hello   1/1     Running   0          5s    10.244.2.5   k8s-lab-worker2
+</code></pre>
+<ol start="2">
+<li>Открой сайт внутри pod. Первая команда занимает терминал.</li>
+</ol>
+<pre><code class="language-bash">kubectl port-forward -n lessons pod/hello 8081:80
+</code></pre>
+<p>Во втором терминале:</p>
+<pre><code class="language-bash">curl -s http://localhost:8081 | grep title
+</code></pre>
+<pre><code class="language-text">&lt;title&gt;Welcome to nginx!&lt;/title&gt;
+</code></pre>
+<p>Останови <code>port-forward</code> клавишами Ctrl+C.</p>
+<ol start="3">
+<li>Посмотри логи, события и зайди в контейнер.</li>
+</ol>
+<pre><code class="language-bash">kubectl logs -n lessons hello | tail -3
+kubectl describe pod -n lessons hello | tail -8
+kubectl exec -n lessons hello -- hostname
+</code></pre>
+<pre><code class="language-text">127.0.0.1 - - [23/Dec/2026:10:05:51 +0000] &quot;GET / HTTP/1.1&quot; 200 615 &quot;-&quot; &quot;curl/8.7.1&quot; &quot;-&quot;
+Events:
+  Type    Reason     Age   From               Message
+  Normal  Scheduled  9s    default-scheduler  Successfully assigned lessons/hello to k8s-lab-worker2
+  Normal  Pulling    9s    kubelet            spec.containers{web}: Pulling image &quot;nginx:1.29.0-alpine&quot;
+  Normal  Pulled     4s    kubelet            spec.containers{web}: Successfully pulled image &quot;nginx:1.29.0-alpine&quot; in 5.384s
+  Normal  Started    4s    kubelet            spec.containers{web}: Container started
+hello
+</code></pre>
+<ol start="4">
+<li>Удали pod и проверь, вернется ли он.</li>
+</ol>
+<pre><code class="language-bash">kubectl delete -n lessons -f lessons/01-pod/
+kubectl get pods -n lessons
+</code></pre>
+<pre><code class="language-text">pod &quot;hello&quot; deleted from lessons namespace
+No resources found in lessons namespace.
+</code></pre>
+<p><strong>Вопрос:</strong> почему pod не вернулся? Что должно его возвращать?</p>
+<p><strong>Уборка:</strong> <code>kubectl delete -n lessons -f lessons/01-pod/ --ignore-not-found</code></p></section><section id="p2"><p class="mute"><code>k8s-lab-platform/lessons/02-deployment/STEPS.md</code></p><h2>02. Deployment</h2>
+<p><strong>Цель:</strong> держать нужное число копий и обновлять их без простоя.</p>
+<ol>
+<li>Создай три копии.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/02-deployment/
+kubectl rollout status -n lessons deployment/whoami
+kubectl get deploy,rs,pods -n lessons
+</code></pre>
+<pre><code class="language-text">deployment &quot;whoami&quot; successfully rolled out
+NAME                     READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/whoami   3/3     3            3           4s
+NAME                                DESIRED   CURRENT   READY   AGE
+replicaset.apps/whoami-6c865b4b9b   3         3         3       4s
+NAME                          READY   STATUS    RESTARTS   AGE
+pod/whoami-6c865b4b9b-7l57s   1/1     Running   0          4s
+pod/whoami-6c865b4b9b-dtt2f   1/1     Running   0          4s
+pod/whoami-6c865b4b9b-v8kx9   1/1     Running   0          4s
+</code></pre>
+<ol start="2">
+<li>Self-healing: удали один pod. Подставь имя из своего вывода.</li>
+</ol>
+<pre><code class="language-bash">kubectl delete -n lessons pod/whoami-6c865b4b9b-7l57s
+kubectl get pods -n lessons
+</code></pre>
+<pre><code class="language-text">NAME                      READY   STATUS    RESTARTS   AGE
+whoami-6c865b4b9b-dtt2f   1/1     Running   0          6s
+whoami-6c865b4b9b-v8kx9   1/1     Running   0          6s
+whoami-6c865b4b9b-vmhz4   1/1     Running   0          2s
+</code></pre>
+<p>Deployment сразу создал замену.</p>
+<ol start="3">
+<li>Масштабируй.</li>
+</ol>
+<pre><code class="language-bash">kubectl scale -n lessons deployment/whoami --replicas=5
+kubectl rollout status -n lessons deployment/whoami
+kubectl get pods -n lessons
+</code></pre>
+<p>Ты увидишь пять pod в статусе <code>Running</code>.</p>
+<ol start="4">
+<li>Rolling update: поменяй версию образа.</li>
+</ol>
+<pre><code class="language-bash">kubectl set image -n lessons deployment/whoami whoami=traefik/whoami:v1.11.0
+kubectl rollout status -n lessons deployment/whoami
+kubectl get rs -n lessons
+kubectl rollout history -n lessons deployment/whoami
+</code></pre>
+<pre><code class="language-text">Waiting for deployment &quot;whoami&quot; rollout to finish: 3 out of 5 new replicas have been updated...
+deployment &quot;whoami&quot; successfully rolled out
+NAME                DESIRED   CURRENT   READY   AGE
+whoami-6c865b4b9b   0         0         0       12s
+whoami-6df8c6547f   5         5         5       6s
+REVISION  CHANGE-CAUSE
+1         &lt;none&gt;
+2         &lt;none&gt;
+</code></pre>
+<p>Новый ReplicaSet растет, старый уменьшается.</p>
+<ol start="5">
+<li>Rollback.</li>
+</ol>
+<pre><code class="language-bash">kubectl rollout undo -n lessons deployment/whoami
+kubectl rollout status -n lessons deployment/whoami
+kubectl get rs -n lessons -o wide
+kubectl rollout history -n lessons deployment/whoami
+</code></pre>
+<pre><code class="language-text">deployment.apps/whoami rolled back
+NAME                DESIRED   CURRENT   READY   AGE   CONTAINERS   IMAGES
+whoami-6c865b4b9b   5         5         5       13s   whoami       traefik/whoami:v1.10.4
+whoami-6df8c6547f   0         0         0       7s    whoami       traefik/whoami:v1.11.0
+REVISION  CHANGE-CAUSE
+2         &lt;none&gt;
+3         &lt;none&gt;
+</code></pre>
+<p><code>undo</code> также печатает Warning про <code>kubectl apply</code>. Причина: кластер теперь отличается от истории файла. В работе делай rollback через git.</p>
+<p><strong>Вопрос:</strong> зачем Kubernetes хранит старый ReplicaSet с нулем копий?</p>
+<p><strong>Уборка:</strong> <code>kubectl delete -n lessons -f lessons/02-deployment/</code></p></section><section id="p3"><p class="mute"><code>k8s-lab-platform/lessons/03-service/STEPS.md</code></p><h2>03. Service</h2>
+<p><strong>Цель:</strong> дать многим pod один постоянный адрес.</p>
+<ol>
+<li>Создай Deployment, Service и pod-клиент.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/03-service/
+kubectl rollout status -n lessons deployment/whoami
+kubectl wait -n lessons --for=condition=Ready pod/client --timeout=90s
+kubectl get svc,endpointslices -n lessons
+kubectl get pods -n lessons -o wide
+</code></pre>
+<pre><code class="language-text">NAME             TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+service/whoami   ClusterIP   10.96.56.173   &lt;none&gt;        80/TCP    3s
+NAME                                          ADDRESSTYPE   PORTS   ENDPOINTS                             AGE
+endpointslice.discovery.k8s.io/whoami-jwc2q   IPv4          80      10.244.1.12,10.244.2.15,10.244.2.16   3s
+</code></pre>
+<p><code>ENDPOINTS</code> это IP твоих pod.</p>
+<ol start="2">
+<li>Позови Service по имени.</li>
+</ol>
+<pre><code class="language-bash">kubectl exec -n lessons client -- wget -qO- http://whoami
+</code></pre>
+<pre><code class="language-text">Hostname: whoami-6c865b4b9b-nxvvj
+IP: 10.244.1.12
+RemoteAddr: 10.244.2.17:47894
+GET / HTTP/1.1
+Host: whoami
+</code></pre>
+<ol start="3">
+<li>Позови девять раз.</li>
+</ol>
+<pre><code class="language-bash">kubectl exec -n lessons client -- sh -c 'for i in 1 2 3 4 5 6 7 8 9; do wget -qO- http://whoami | grep Hostname; done'
+</code></pre>
+<pre><code class="language-text">Hostname: whoami-6c865b4b9b-nxvvj
+Hostname: whoami-6c865b4b9b-nxvvj
+Hostname: whoami-6c865b4b9b-nxvvj
+Hostname: whoami-6c865b4b9b-5vc8v
+Hostname: whoami-6c865b4b9b-nxvvj
+Hostname: whoami-6c865b4b9b-cv84c
+Hostname: whoami-6c865b4b9b-nxvvj
+Hostname: whoami-6c865b4b9b-5vc8v
+Hostname: whoami-6c865b4b9b-cv84c
+</code></pre>
+<p>Service выбирает pod случайно, а не строго по кругу.</p>
+<ol start="4">
+<li>Посмотри DNS.</li>
+</ol>
+<pre><code class="language-bash">kubectl exec -n lessons client -- nslookup whoami.lessons.svc.cluster.local
+</code></pre>
+<pre><code class="language-text">Name:   whoami.lessons.svc.cluster.local
+Address: 10.96.56.173
+</code></pre>
+<p><strong>Вопрос:</strong> какое полное DNS имя у Postgres из namespace <code>shop</code>, если Service называется <code>postgres</code>?</p>
+<p><strong>Уборка:</strong> <code>kubectl delete -n lessons -f lessons/03-service/</code></p></section><section id="p4"><p class="mute"><code>k8s-lab-platform/lessons/04-ingress/STEPS.md</code></p><h2>04. Ingress</h2>
+<p><strong>Цель:</strong> открыть приложение с твоего Mac по HTTP.</p>
+<p>Путь запроса: <code>curl</code> -&gt; порт 8080 -&gt; Traefik -&gt; Ingress -&gt; Service -&gt; Pod.</p>
+<ol>
+<li>Создай ресурсы.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/04-ingress/
+kubectl rollout status -n lessons deployment/whoami
+kubectl get ingress -n lessons
+</code></pre>
+<pre><code class="language-text">NAME     CLASS     HOSTS              ADDRESS   PORTS   AGE
+whoami   traefik   whoami.localhost             80      1s
+</code></pre>
+<ol start="2">
+<li>Позови приложение с Mac.</li>
+</ol>
+<pre><code class="language-bash">curl -s http://whoami.localhost:8080
+</code></pre>
+<pre><code class="language-text">Hostname: whoami-6c865b4b9b-k87r6
+Host: whoami.localhost:8080
+X-Forwarded-For: 172.22.0.2
+X-Forwarded-Host: whoami.localhost:8080
+X-Forwarded-Server: traefik-756f894d6-gtrwg
+</code></pre>
+<p>Заголовки <code>X-Forwarded-*</code> добавил Traefik.</p>
+<ol start="3">
+<li>Проверь балансировку и чужой host.</li>
+</ol>
+<pre><code class="language-bash">for i in 1 2 3 4 5 6; do curl -s http://whoami.localhost:8080 | grep Hostname; done
+curl -s -o /dev/null -w '%{http_code}\n' http://other.localhost:8080
+kubectl get pods -n traefik
+</code></pre>
+<pre><code class="language-text">Hostname: whoami-6c865b4b9b-r7m5k
+Hostname: whoami-6c865b4b9b-r7m5k
+Hostname: whoami-6c865b4b9b-5frmc
+Hostname: whoami-6c865b4b9b-r7m5k
+Hostname: whoami-6c865b4b9b-k87r6
+Hostname: whoami-6c865b4b9b-5frmc
+404
+NAME                      READY   STATUS    RESTARTS   AGE
+traefik-756f894d6-gtrwg   1/1     Running   0          4m48s
+traefik-756f894d6-kzsb9   1/1     Running   0          4m48s
+</code></pre>
+<p><strong>Вопрос:</strong> почему <code>other.localhost</code> дает 404? Кто отвечает этим кодом?</p>
+<p><strong>Уборка:</strong> <code>kubectl delete -n lessons -f lessons/04-ingress/</code></p></section><section id="p5"><p class="mute"><code>k8s-lab-platform/lessons/05-config-secret/STEPS.md</code></p><h2>05. ConfigMap и Secret</h2>
+<p><strong>Цель:</strong> держать настройки и пароли вне образа и вне git.</p>
+<ol>
+<li>Создай Secret командой. Пароля нет ни в одном файле.</li>
+</ol>
+<pre><code class="language-bash">kubectl create secret generic db-secret -n lessons --from-literal=password=$(openssl rand -hex 8)
+kubectl apply -n lessons -f lessons/05-config-secret/
+kubectl wait -n lessons --for=condition=Ready pod/config-demo --timeout=90s
+</code></pre>
+<pre><code class="language-text">secret/db-secret created
+configmap/app-config created
+pod/config-demo created
+pod/config-demo condition met
+</code></pre>
+<ol start="2">
+<li>Посмотри env и файл внутри pod. Пароль у тебя будет другим.</li>
+</ol>
+<pre><code class="language-bash">kubectl exec -n lessons config-demo -- sh -c 'env | grep -E &quot;APP_ENV|BATCH_SIZE|DB_PASSWORD&quot;'
+kubectl exec -n lessons config-demo -- ls /etc/secret
+kubectl exec -n lessons config-demo -- cat /etc/secret/password
+</code></pre>
+<pre><code class="language-text">BATCH_SIZE=500
+DB_PASSWORD=d62e87c403f0de36
+APP_ENV=lab
+password
+d62e87c403f0de36
+</code></pre>
+<ol start="3">
+<li>Проверь, насколько секретен Secret.</li>
+</ol>
+<pre><code class="language-bash">kubectl get secret -n lessons db-secret -o yaml
+kubectl get secret -n lessons db-secret -o jsonpath='{.data.password}' | base64 -d
+</code></pre>
+<pre><code class="language-text">data:
+  password: &lt;base64&gt;
+d62e87c403f0de36
+</code></pre>
+<p><code>base64</code> это не шифрование. Доступ к Secret ограничивают через RBAC.</p>
+<ol start="4">
+<li>Поменяй ConfigMap и посмотри env.</li>
+</ol>
+<pre><code class="language-bash">kubectl patch configmap -n lessons app-config -p '{&quot;data&quot;:{&quot;BATCH_SIZE&quot;:&quot;900&quot;}}'
+kubectl exec -n lessons config-demo -- sh -c 'echo $BATCH_SIZE'
+</code></pre>
+<pre><code class="language-text">configmap/app-config patched
+500
+</code></pre>
+<p>Env читается только при старте контейнера.</p>
+<p><strong>Вопрос:</strong> что надо сделать, чтобы pod увидел <code>900</code>?</p>
+<p><strong>Уборка:</strong></p>
+<pre><code class="language-bash">kubectl delete -n lessons -f lessons/05-config-secret/
+kubectl delete secret -n lessons db-secret
+</code></pre></section><section id="p6"><p class="mute"><code>k8s-lab-platform/lessons/06-storage/STEPS.md</code></p><h2>06. StatefulSet и PVC</h2>
+<p><strong>Цель:</strong> сохранить данные после удаления pod.</p>
+<p>PVC это заявка на диск. PV это сам диск. StatefulSet дает pod постоянное имя и свой PVC.</p>
+<ol>
+<li>Создай ресурсы.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/06-storage/
+kubectl rollout status -n lessons statefulset/store
+kubectl get sts,pod,pvc -n lessons
+kubectl get pv
+</code></pre>
+<pre><code class="language-text">statefulset.apps/store   1/1     5s
+pod/store-0              1/1     Running   0          5s
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS
+persistentvolumeclaim/data-store-0   Bound    pvc-ae3e8e96-f3f2-48c3-b101-4cc8e27a85bd   100Mi      RWO            standard
+</code></pre>
+<p><code>get pv</code> покажет и диск Kafka. Не трогай его.</p>
+<ol start="2">
+<li>Запиши файл, удали pod, прочитай файл.</li>
+</ol>
+<pre><code class="language-bash">kubectl exec -n lessons store-0 -- sh -c 'echo important-data &gt; /data/file.txt'
+kubectl delete pod -n lessons store-0
+kubectl wait -n lessons --for=condition=Ready pod/store-0 --timeout=90s
+kubectl exec -n lessons store-0 -- cat /data/file.txt
+</code></pre>
+<pre><code class="language-text">pod &quot;store-0&quot; deleted from lessons namespace
+pod/store-0 condition met
+important-data
+</code></pre>
+<p>Pod новый, имя и диск прежние.</p>
+<ol start="3">
+<li>Удали StatefulSet и посмотри на PVC.</li>
+</ol>
+<pre><code class="language-bash">kubectl delete -n lessons -f lessons/06-storage/
+kubectl get pvc -n lessons
+</code></pre>
+<pre><code class="language-text">NAME           STATUS   VOLUME                                     CAPACITY
+data-store-0   Bound    pvc-ae3e8e96-f3f2-48c3-b101-4cc8e27a85bd   100Mi
+</code></pre>
+<p>Kubernetes нарочно оставляет диск. Так ты не теряешь базу случайно.</p>
+<p><strong>Вопрос:</strong> что увидит новый StatefulSet <code>store</code>, если PVC не удалить?</p>
+<p><strong>Уборка:</strong> <code>kubectl delete pvc -n lessons data-store-0</code></p></section><section id="p7"><p class="mute"><code>k8s-lab-platform/lessons/07-resources-hpa/STEPS.md</code></p><h2>07. Requests, limits и HPA</h2>
+<p><strong>Цель:</strong> увидеть, как кластер сам добавляет копии под нагрузкой.</p>
+<p><code>requests</code> это гарантия для планировщика. <code>limits</code> это потолок. HPA считает CPU в процентах от <code>requests</code>.</p>
+<ol>
+<li>Создай приложение и HPA. Подожди около минуты.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/07-resources-hpa/01-web.yaml -f lessons/07-resources-hpa/02-hpa.yaml
+kubectl rollout status -n lessons deployment/web
+kubectl get hpa -n lessons
+kubectl top pods -n lessons
+</code></pre>
+<pre><code class="language-text">NAME   REFERENCE        TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+web    Deployment/web   cpu: 0%/50%   1         5         1          46s
+NAME                   CPU(cores)   MEMORY(bytes)
+web-6fcb854498-v6wm6   0m           2Mi
+</code></pre>
+<p>Если видишь <code>cpu: &lt;unknown&gt;</code>, подожди 30 секунд.</p>
+<ol start="2">
+<li>Дай нагрузку и наблюдай.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/07-resources-hpa/03-load.yaml
+kubectl get hpa -n lessons -w
+</code></pre>
+<pre><code class="language-text">web   Deployment/web   cpu: 0%/50%     1     5     1
+web   Deployment/web   cpu: 325%/50%   1     5     1
+web   Deployment/web   cpu: 425%/50%   1     5     5
+</code></pre>
+<p>Пять копий появились примерно через 30 секунд. Выйди из <code>-w</code> клавишами Ctrl+C.</p>
+<ol start="3">
+<li>Посмотри результат и причину.</li>
+</ol>
+<pre><code class="language-bash">kubectl get pods -n lessons
+kubectl top pods -n lessons
+kubectl describe hpa -n lessons web | tail -8
+</code></pre>
+<pre><code class="language-text">NAME                   CPU(cores)   MEMORY(bytes)
+load                   685m         7Mi
+web-6fcb854498-964ns   75m          15Mi
+web-6fcb854498-hm52b   74m          15Mi
+web-6fcb854498-tkvln   70m          12Mi
+Normal   SuccessfulRescale   93s   horizontal-pod-autoscaler  New size: 5; reason: cpu resource utilization (percentage of request) above target
+</code></pre>
+<p>Ранние <code>Warning FailedGetResourceMetric</code> нормальны: метрик еще не было.</p>
+<ol start="4">
+<li>Убери нагрузку. Копии уменьшатся примерно через 2 минуты.</li>
+</ol>
+<pre><code class="language-bash">kubectl delete pod -n lessons load
+kubectl get hpa -n lessons -w
+</code></pre>
+<pre><code class="language-text">web   Deployment/web   cpu: 374%/50%   1     5     5
+web   Deployment/web   cpu: 8%/50%     1     5     5
+web   Deployment/web   cpu: 0%/50%     1     5     1
+</code></pre>
+<p>HPA ждет 60 секунд перед уменьшением (<code>stabilizationWindowSeconds</code>). По умолчанию 300.</p>
+<p><strong>Вопрос:</strong> что будет с HPA, если убрать <code>requests.cpu</code> из Deployment?</p>
+<p><strong>Уборка:</strong> <code>kubectl delete -n lessons -f lessons/07-resources-hpa/ --ignore-not-found</code></p></section><section id="p8"><p class="mute"><code>k8s-lab-platform/lessons/08-job-cronjob/STEPS.md</code></p><h2>08. Job и CronJob</h2>
+<p><strong>Цель:</strong> запускать задачи, которые должны закончиться, как batch job.</p>
+<ol>
+<li>Создай Job и CronJob.</li>
+</ol>
+<pre><code class="language-bash">kubectl apply -n lessons -f lessons/08-job-cronjob/
+kubectl wait -n lessons --for=condition=complete job/sum-numbers --timeout=90s
+kubectl logs -n lessons job/sum-numbers
+kubectl get jobs,pods -n lessons
+</code></pre>
+<pre><code class="language-text">job.batch/sum-numbers condition met
+total: 500500
+NAME                    STATUS     COMPLETIONS   DURATION   AGE
+job.batch/sum-numbers   Complete   1/1           3s         3s
+NAME                    READY   STATUS      RESTARTS   AGE
+pod/sum-numbers-jfjqx   0/1     Completed   0          3s
+</code></pre>
+<ol start="2">
+<li>Подожди одну минуту.</li>
+</ol>
+<pre><code class="language-bash">kubectl get cronjob,jobs,pods -n lessons
+</code></pre>
+<pre><code class="language-text">NAME                 SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/tick   * * * * *   &lt;none&gt;     False     0        51s             73s
+NAME                      STATUS     COMPLETIONS   DURATION   AGE
+job.batch/sum-numbers     Complete   1/1           3s         73s
+job.batch/tick-29967007   Complete   1/1           3s         51s
+</code></pre>
+<p>CronJob создает Job, Job создает pod.</p>
+<ol start="3">
+<li>Запусти CronJob вручную, как "Run now".</li>
+</ol>
+<pre><code class="language-bash">kubectl create job -n lessons manual-run --from=cronjob/tick
+kubectl wait -n lessons --for=condition=complete job/manual-run --timeout=90s
+kubectl logs -n lessons job/manual-run
+</code></pre>
+<pre><code class="language-text">job.batch/manual-run created
+job.batch/manual-run condition met
+Wed Dec 23 10:07:52 UTC 2026
+</code></pre>
+<p><strong>Вопрос:</strong> что делает <code>concurrencyPolicy: Forbid</code>, если прошлый запуск еще идет?</p>
+<p><strong>Уборка:</strong></p>
+<pre><code class="language-bash">kubectl delete -n lessons -f lessons/08-job-cronjob/
+kubectl delete job -n lessons manual-run --ignore-not-found
+</code></pre></section><section id="p9"><p class="mute"><code>k8s-lab-platform/broken/README.md</code></p><h2>Поломки</h2>
+<p>Выполни один раз: <code>kubectl config use-context kind-k8s-lab</code>. Команды набирай из папки <code>k8s-lab-platform</code>.</p>
+<ol>
+<li>Открой <code>STEPS.md</code> в папке.</li>
+<li>Сначала найди причину сам. Ответ спрятан в блоке «Ответ».</li>
+<li>Не открывай <code>fixed.yaml</code> раньше времени.</li>
+</ol>
+<p>Проверить все поломки разом: <code>make check-broken</code> (около минуты).</p></section><section id="p10"><p class="mute"><code>k8s-lab-platform/broken/01-image-pull/STEPS.md</code></p><h2>Поломка 01: pod не запускается</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/01-image-pull/broken.yaml
+kubectl get pod -n lessons b01-image
+</code></pre>
+<p>Симптом (подожди 30 секунд):</p>
+<pre><code class="language-text">NAME        READY   STATUS         RESTARTS   AGE
+b01-image   0/1     ErrImagePull   0          30s
+</code></pre>
+<p>STATUS чередуется: <code>ErrImagePull</code> и <code>ImagePullBackOff</code>.</p>
+<h3>Подсказки</h3>
+<ol>
+<li>Контейнер не стартовал, поэтому логов нет.</li>
+<li>Смотри события pod внизу <code>describe</code>.</li>
+<li>Прочитай имя образа по буквам.</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl describe pod -n lessons b01-image | tail -8
+</code></pre>
+<pre><code class="language-text">Warning  Failed   kubelet  Failed to pull image &quot;nginx:1.29.0-alpin&quot;: ... docker.io/library/nginx:1.29.0-alpin: not found
+Warning  Failed   kubelet  Error: ErrImagePull
+Normal   BackOff  kubelet  Back-off pulling image &quot;nginx:1.29.0-alpin&quot;
+Warning  Failed   kubelet  Error: ImagePullBackOff
+</code></pre>
+<h4>Почему</h4>
+<p>В теге опечатка: <code>alpin</code> вместо <code>alpine</code>. Kubelet не нашел образ. Он повторяет попытки с растущей паузой (<code>BackOff</code>).</p>
+<h4>Исправление</h4>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/01-image-pull/fixed.yaml
+kubectl wait -n lessons --for=condition=Ready pod/b01-image --timeout=60s
+kubectl get pod -n lessons b01-image
+</code></pre>
+<pre><code class="language-text">pod/b01-image configured
+pod/b01-image condition met
+NAME        READY   STATUS    RESTARTS   AGE
+b01-image   1/1     Running   0          30s
+</code></pre>
+<p>Поле <code>image</code> можно менять у живого pod.</p>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>Airflow запускает pod на каждую dbt model. CI не запушил образ с новым тегом: все задачи висят.</li>
+<li>Нет доступа к private registry: та же ошибка, но в тексте <code>unauthorized</code>.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/01-image-pull/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p11"><p class="mute"><code>k8s-lab-platform/broken/02-crashloop/STEPS.md</code></p><h2>Поломка 02: pod постоянно перезапускается</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/02-crashloop/broken.yaml
+kubectl get pod -n lessons b02-crash
+</code></pre>
+<p>Симптом (подожди 45 секунд):</p>
+<pre><code class="language-text">NAME        READY   STATUS   RESTARTS      AGE
+b02-crash   0/1     Error    3 (33s ago)   45s
+</code></pre>
+<p>Через пару минут паузы растут, и ты чаще видишь:</p>
+<pre><code class="language-text">b02-crash   0/1     CrashLoopBackOff   4 (78s ago)   2m55s
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li>Образ скачался, контейнер стартовал и сам вышел.</li>
+<li>Причину пишет само приложение.</li>
+<li>Нужны логи прошлого запуска.</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl logs -n lessons b02-crash --previous
+kubectl describe pod -n lessons b02-crash | grep -A5 'Last State'
+</code></pre>
+<pre><code class="language-text">starting loader
+ERROR: DB_HOST is not set
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+</code></pre>
+<p>Иногда <code>--previous</code> отвечает <code>unable to retrieve container logs</code>. Тогда убери <code>--previous</code> или повтори.</p>
+<h4>Почему</h4>
+<p>Приложению не хватает переменной <code>DB_HOST</code>. Оно выходит с кодом 1. Kubernetes перезапускает его снова и снова. <code>CrashLoopBackOff</code> это пауза между попытками, а не причина.</p>
+<h4>Исправление</h4>
+<p><code>env</code> у живого pod менять нельзя. Удали pod и создай заново.</p>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/02-crashloop/broken.yaml
+kubectl apply -n lessons -f broken/02-crashloop/fixed.yaml
+kubectl wait -n lessons --for=condition=Ready pod/b02-crash --timeout=60s
+kubectl logs -n lessons b02-crash
+</code></pre>
+<pre><code class="language-text">pod/b02-crash condition met
+starting loader
+connected to postgres.shop.svc.cluster.local
+</code></pre>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>Task pod в Airflow без connection или переменной окружения.</li>
+<li>Spark driver падает на старте из-за неверного конфига.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/02-crashloop/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p12"><p class="mute"><code>k8s-lab-platform/broken/03-oomkilled/STEPS.md</code></p><h2>Поломка 03: контейнер убит</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/03-oomkilled/broken.yaml
+kubectl get pod -n lessons b03-oom
+</code></pre>
+<p>Симптом (подожди 30 секунд):</p>
+<pre><code class="language-text">NAME      READY   STATUS      RESTARTS      AGE
+b03-oom   0/1     OOMKilled   2 (29s ago)   30s
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li>Логи почти пустые: процесс не успел ничего сказать.</li>
+<li>Смотри <code>Last State</code> и <code>Exit Code</code>.</li>
+<li>Сравни объем данных и <code>limits.memory</code>.</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl describe pod -n lessons b03-oom | grep -A6 'Last State'
+</code></pre>
+<pre><code class="language-text">    Last State:     Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+</code></pre>
+<p>137 = 128 + 9. Сигнал 9 это <code>SIGKILL</code>.</p>
+<h4>Почему</h4>
+<p>Программа грузит 60 MB в память. Лимит 32Mi. Ядро Linux убивает процесс при превышении лимита.</p>
+<h4>Исправление</h4>
+<p>Подними лимит или обрабатывай данные частями. Здесь мы подняли лимит.</p>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/03-oomkilled/broken.yaml
+kubectl apply -n lessons -f broken/03-oomkilled/fixed.yaml
+kubectl wait -n lessons --for=condition=Ready pod/b03-oom --timeout=60s
+kubectl logs -n lessons b03-oom
+</code></pre>
+<pre><code class="language-text">pod/b03-oom condition met
+loading 60 MB into memory
+done
+</code></pre>
+<p><code>done</code> появляется через пару секунд. Если его нет, повтори <code>logs</code>.</p>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>Spark executor: <code>OOMKilled</code>, exit 137, stage повторяется. Память вне heap тоже считается (<code>memoryOverhead</code>).</li>
+<li><code>pandas</code> читает большой файл целиком в pod Airflow.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/03-oomkilled/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p13"><p class="mute"><code>k8s-lab-platform/broken/04-pending-resources/STEPS.md</code></p><h2>Поломка 04: pod вечно Pending</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/04-pending-resources/broken.yaml
+kubectl get pod -n lessons b04-big
+</code></pre>
+<p>Симптом:</p>
+<pre><code class="language-text">NAME      READY   STATUS    RESTARTS   AGE
+b04-big   0/1     Pending   0          10s
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li><code>Pending</code> значит: pod еще не получил node.</li>
+<li>Решает планировщик. Читай его события.</li>
+<li>Сравни <code>requests</code> с <code>Allocatable</code> у node.</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl describe pod -n lessons b04-big | tail -4
+kubectl describe node k8s-lab-worker | grep -A8 '^Allocatable'
+</code></pre>
+<pre><code class="language-text">Warning  FailedScheduling  default-scheduler  0/3 nodes are available: 1 node(s) had untolerated taint(s), 2 Insufficient cpu, 2 Insufficient memory. ...
+Allocatable:
+  cpu:                8
+  memory:             20449584Ki
+</code></pre>
+<h4>Почему</h4>
+<p>Pod просит 64 CPU и 100Gi. Такой node нет. Третья node это control-plane: ее <code>taint</code> не пускает обычные pod.</p>
+<p>Планировщик смотрит на <code>requests</code>, а не на реальную загрузку.</p>
+<h4>Исправление</h4>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/04-pending-resources/broken.yaml
+kubectl apply -n lessons -f broken/04-pending-resources/fixed.yaml
+kubectl wait -n lessons --for=condition=Ready pod/b04-big --timeout=60s
+</code></pre>
+<pre><code class="language-text">pod/b04-big condition met
+</code></pre>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>Spark job просит 50 executor по 16 GB. Часть executor висит в <code>Pending</code>.</li>
+<li>Сто pod от Airflow одновременно: кластер ждет свободного места или autoscaler.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/04-pending-resources/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p14"><p class="mute"><code>k8s-lab-platform/broken/05-config-error/STEPS.md</code></p><h2>Поломка 05: контейнер не создается</h2>
+<h3>Задание: найди причину сам</h3>
+<p>Сначала создай Secret. Пароль не хранится в git.</p>
+<pre><code class="language-bash">kubectl create secret generic b05-secret -n lessons --from-literal=password=$(openssl rand -hex 8)
+kubectl apply -n lessons -f broken/05-config-error/broken.yaml
+kubectl get pod -n lessons b05-config
+</code></pre>
+<p>Симптом (подожди 15 секунд):</p>
+<pre><code class="language-text">NAME         READY   STATUS                       RESTARTS   AGE
+b05-config   0/1     CreateContainerConfigError   0          15s
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li>Образ есть, но настройки контейнера собрать нельзя.</li>
+<li>Читай события.</li>
+<li>Сравни имя ключа в YAML и в Secret.</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl describe pod -n lessons b05-config | tail -5
+kubectl describe secret -n lessons b05-secret
+</code></pre>
+<pre><code class="language-text">Warning  Failed  kubelet  Error: couldn't find key db-password in Secret lessons/b05-secret
+
+Type:  Opaque
+Data
+====
+password:  16 bytes
+</code></pre>
+<p><code>describe secret</code> показывает ключи, но не значения.</p>
+<h4>Почему</h4>
+<p>Pod просит ключ <code>db-password</code>. В Secret есть только <code>password</code>.</p>
+<h4>Исправление</h4>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/05-config-error/broken.yaml
+kubectl apply -n lessons -f broken/05-config-error/fixed.yaml
+kubectl wait -n lessons --for=condition=Ready pod/b05-config --timeout=60s
+</code></pre>
+<pre><code class="language-text">pod/b05-config condition met
+</code></pre>
+<p>Другой путь: добавить ключ <code>db-password</code> в Secret.</p>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>Ротация паролей переименовала ключ. Ночной dbt job не стартует.</li>
+<li>Secret есть в dev, но его забыли создать в prod.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/05-config-error/fixed.yaml --ignore-not-found
+kubectl delete secret -n lessons b05-secret
+</code></pre></section><section id="p15"><p class="mute"><code>k8s-lab-platform/broken/06-service-selector/STEPS.md</code></p><h2>Поломка 06: pod работают, а Service не отвечает</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/06-service-selector/broken.yaml
+kubectl get pods -n lessons --show-labels
+kubectl exec -n lessons b06-web-client -- wget -qO- -T 3 http://b06-web
+</code></pre>
+<p>Симптом (подожди 20 секунд):</p>
+<pre><code class="language-text">NAME                       READY   STATUS    RESTARTS   AGE   LABELS
+b06-web-7dd48996b8-52k4t   1/1     Running   0          20s   app=b06-web,pod-template-hash=7dd48996b8
+b06-web-7dd48996b8-n9gn2   1/1     Running   0          20s   app=b06-web,pod-template-hash=7dd48996b8
+b06-web-client             1/1     Running   0          20s   &lt;none&gt;
+wget: can't connect to remote host (10.96.73.170): Connection refused
+command terminated with exit code 1
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li>Pod здоровы. Проблема между Service и pod.</li>
+<li>Есть ли у Service endpoints?</li>
+<li>Сравни <code>Selector</code> и labels.</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl get endpointslices -n lessons
+kubectl describe service -n lessons b06-web
+</code></pre>
+<pre><code class="language-text">NAME            ADDRESSTYPE   PORTS     ENDPOINTS   AGE
+b06-web-q9q6r   IPv4          &lt;unset&gt;   &lt;unset&gt;     21s
+
+Selector:                 app=b06-wbe
+Endpoints:
+</code></pre>
+<h4>Почему</h4>
+<p>В selector опечатка: <code>b06-wbe</code>. Ни один pod не подходит. Kubernetes не считает это ошибкой.</p>
+<h4>Исправление</h4>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/06-service-selector/fixed.yaml
+kubectl get endpointslices -n lessons
+kubectl exec -n lessons b06-web-client -- wget -qO- -T 3 http://b06-web
+</code></pre>
+<pre><code class="language-text">service/b06-web configured
+NAME            ADDRESSTYPE   PORTS   ENDPOINTS                  AGE
+b06-web-q9q6r   IPv4          80      10.244.2.109,10.244.1.69   26s
+Hostname: b06-web-7dd48996b8-n9gn2
+</code></pre>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>dbt или Airflow не подключается к Postgres по имени Service, хотя база работает.</li>
+<li>После смены labels в Helm chart мониторинг теряет Spark UI.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/06-service-selector/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p16"><p class="mute"><code>k8s-lab-platform/broken/07-readiness/STEPS.md</code></p><h2>Поломка 07: Running, но 0/1</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/07-readiness/broken.yaml
+kubectl get pods -n lessons
+kubectl exec -n lessons b07-web-client -- wget -qO- -T 3 http://b07-web
+</code></pre>
+<p>Симптом (подожди 30 секунд):</p>
+<pre><code class="language-text">NAME                       READY   STATUS    RESTARTS   AGE
+b07-web-667f75f5db-lv7bf   0/1     Running   0          30s
+b07-web-667f75f5db-x6d86   0/1     Running   0          30s
+b07-web-client             1/1     Running   0          30s
+wget: can't connect to remote host (10.96.74.124): Connection refused
+command terminated with exit code 1
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li>Процесс жив, перезапусков нет.</li>
+<li><code>0/1</code> значит: pod не готов принимать трафик.</li>
+<li>Найди, какой порт проверяет probe.</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<p>Имя pod возьми из своего вывода.</p>
+<pre><code class="language-bash">kubectl describe pod -n lessons b07-web-667f75f5db-lv7bf | tail -5
+kubectl describe endpointslice -n lessons -l kubernetes.io/service-name=b07-web | grep -E 'Addresses|Ready'
+</code></pre>
+<pre><code class="language-text">Warning  Unhealthy  kubelet  Readiness probe failed: Get &quot;http://10.244.2.111:8080/health&quot;: dial tcp 10.244.2.111:8080: connect: connection refused
+
+  - Addresses:  10.244.2.138
+      Ready:    false
+  - Addresses:  10.244.1.86
+      Ready:    false
+</code></pre>
+<p><code>get endpointslices</code> показывает IP даже для неготовых pod. Смотри поле <code>Ready</code>.</p>
+<h4>Почему</h4>
+<p>Приложение слушает порт 80. Probe стучится в 8080. Service не шлет трафик в неготовые pod.</p>
+<h4>Исправление</h4>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/07-readiness/fixed.yaml
+kubectl rollout status -n lessons deployment/b07-web
+kubectl get pods -n lessons
+kubectl exec -n lessons b07-web-client -- wget -qO- -T 3 http://b07-web
+</code></pre>
+<pre><code class="language-text">deployment &quot;b07-web&quot; successfully rolled out
+b07-web-5fb89b5c98-kn7fz   1/1     Running   0          4s
+b07-web-5fb89b5c98-pbkk8   1/1     Running   0          3s
+Hostname: b07-web-5fb89b5c98-kn7fz
+</code></pre>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>API над данными ждет прогрева кэша или связи с базой.</li>
+<li>При неверной probe rolling update зависает. Старые pod продолжают работать.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/07-readiness/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p17"><p class="mute"><code>k8s-lab-platform/broken/08-liveness/STEPS.md</code></p><h2>Поломка 08: перезапуски при медленном старте</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/08-liveness/broken.yaml
+kubectl get pod -n lessons b08-slow
+</code></pre>
+<p>Симптом (подожди 45 секунд):</p>
+<pre><code class="language-text">NAME       READY   STATUS             RESTARTS     AGE
+b08-slow   0/1     CrashLoopBackOff   3 (7s ago)   45s
+</code></pre>
+<p>STATUS может быть и <code>Running</code>. Главное: растет <code>RESTARTS</code>.</p>
+<h3>Подсказки</h3>
+<ol>
+<li>Приложение само не падает. Кто его убивает?</li>
+<li>Читай события.</li>
+<li>Сколько секунд оно стартует? Сколько ждет probe?</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl describe pod -n lessons b08-slow | tail -8
+kubectl logs -n lessons b08-slow --previous
+</code></pre>
+<pre><code class="language-text">Warning  Unhealthy  kubelet  Liveness probe failed: cat: can't open '/tmp/ok': No such file or directory
+Normal   Killing    kubelet  Container app failed liveness probe, will be restarted
+
+warming up for 20 seconds
+</code></pre>
+<p>В логах нет <code>started</code>: приложение не дожило.</p>
+<h4>Почему</h4>
+<p>Старт длится 20 секунд. Liveness проверяет каждые 3 секунды и сдается после 2 неудач. Kubelet убивает контейнер примерно на 6-й секунде.</p>
+<h4>Исправление</h4>
+<p><code>startupProbe</code> дает время на старт. Liveness начинает работать после нее.</p>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/08-liveness/broken.yaml
+kubectl apply -n lessons -f broken/08-liveness/fixed.yaml
+kubectl wait -n lessons --for=condition=Ready pod/b08-slow --timeout=60s
+kubectl get pod -n lessons b08-slow
+</code></pre>
+<pre><code class="language-text">pod/b08-slow condition met
+NAME       READY   STATUS    RESTARTS   AGE
+b08-slow   1/1     Running   0          37s
+</code></pre>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>JVM сервисы (Kafka, Trino, Spark History Server) стартуют долго.</li>
+<li>Тяжелый запрос тормозит ответ на liveness, и pod убивают посреди работы.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/08-liveness/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p18"><p class="mute"><code>k8s-lab-platform/broken/09-pvc-pending/STEPS.md</code></p><h2>Поломка 09: диск не выдается</h2>
+<h3>Задание: найди причину сам</h3>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/09-pvc-pending/broken.yaml
+kubectl get pod,pvc -n lessons
+</code></pre>
+<p>Симптом:</p>
+<pre><code class="language-text">NAME          READY   STATUS    RESTARTS   AGE
+pod/b09-app   0/1     Pending   0          15s
+
+NAME                             STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS
+persistentvolumeclaim/b09-data   Pending                                      fast-ssd
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li>Pod ждет кого-то другого. Кого?</li>
+<li>Читай события PVC, а не только pod.</li>
+<li>Какие StorageClass есть в кластере?</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl describe pod -n lessons b09-app | tail -4
+kubectl describe pvc -n lessons b09-data | tail -4
+kubectl get storageclass
+</code></pre>
+<pre><code class="language-text">Warning  FailedScheduling    default-scheduler            0/3 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found
+Warning  ProvisioningFailed  persistentvolume-controller  storageclass.storage.k8s.io &quot;fast-ssd&quot; not found
+NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE
+standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer
+</code></pre>
+<h4>Почему</h4>
+<p>StorageClass <code>fast-ssd</code> не существует. Диск некому создать.</p>
+<h4>Исправление</h4>
+<p><code>storageClassName</code> у PVC менять нельзя. Удали и создай заново.</p>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/09-pvc-pending/broken.yaml
+kubectl apply -n lessons -f broken/09-pvc-pending/fixed.yaml
+kubectl wait -n lessons --for=condition=Ready pod/b09-app --timeout=60s
+kubectl get pvc -n lessons
+</code></pre>
+<pre><code class="language-text">pod/b09-app condition met
+NAME       STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS
+b09-data   Bound    pvc-7a177f3c-86b4-42be-840d-63b1d31cf587   100Mi      RWO            standard
+</code></pre>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>Helm chart из AWS (<code>gp3</code>) ставят в Azure или локально. Kafka и Postgres не стартуют.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/09-pvc-pending/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p19"><p class="mute"><code>k8s-lab-platform/broken/10-rbac/STEPS.md</code></p><h2>Поломка 10: Forbidden</h2>
+<h3>Задание: найди причину сам</h3>
+<p>Pod запускает <code>kubectl get pods</code> от имени своего ServiceAccount.</p>
+<pre><code class="language-bash">kubectl apply -n lessons -f broken/10-rbac/broken.yaml
+kubectl get pod -n lessons b10-lister
+</code></pre>
+<p>Симптом (подожди 15 секунд):</p>
+<pre><code class="language-text">NAME         READY   STATUS   RESTARTS   AGE
+b10-lister   0/1     Error    0          15s
+</code></pre>
+<h3>Подсказки</h3>
+<ol>
+<li>Контейнер отработал и вышел с ошибкой. Читай логи.</li>
+<li>Кто делает запрос к API?</li>
+<li>Что ему разрешено?</li>
+</ol>
+<details>
+<summary>Ответ</summary>
+<h4>Как диагностировать</h4>
+<pre><code class="language-bash">kubectl logs -n lessons b10-lister
+kubectl auth can-i list pods -n lessons --as=system:serviceaccount:lessons:b10-reader
+</code></pre>
+<pre><code class="language-text">Error from server (Forbidden): pods is forbidden: User &quot;system:serviceaccount:lessons:b10-reader&quot; cannot list resource &quot;pods&quot; in API group &quot;&quot; in the namespace &quot;lessons&quot;
+no
+</code></pre>
+<h4>Почему</h4>
+<p>ServiceAccount без прав не может ничего. Права дают <code>Role</code> (что можно) и <code>RoleBinding</code> (кому).</p>
+<h4>Исправление</h4>
+<p>Pod уже завершен, поэтому удали и создай заново.</p>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/10-rbac/broken.yaml
+kubectl apply -n lessons -f broken/10-rbac/fixed.yaml
+kubectl get pod -n lessons b10-lister
+kubectl logs -n lessons b10-lister
+kubectl auth can-i list pods -n lessons --as=system:serviceaccount:lessons:b10-reader
+</code></pre>
+<pre><code class="language-text">NAME         READY   STATUS      RESTARTS   AGE
+b10-lister   0/1     Completed   0          10s
+NAME         READY   STATUS    RESTARTS   AGE
+b10-lister   1/1     Running   0          0s
+yes
+</code></pre>
+<p>Перед <code>logs</code> подожди, пока STATUS станет <code>Completed</code>.</p>
+<h4>Где встретит data engineer</h4>
+<ul>
+<li>Airflow с KubernetesExecutor не может создать pod задачи: нет <code>create pods</code>.</li>
+<li>Spark driver не может запустить executor. Ошибка <code>403 Forbidden</code>.</li>
+</ul>
+</details>
+<h3>Уборка</h3>
+<pre><code class="language-bash">kubectl delete -n lessons -f broken/10-rbac/fixed.yaml --ignore-not-found
+</code></pre></section><section id="p20"><p class="mute"><code>k8s-lab-platform/terraform/STEPS.md</code></p><h2>Terraform: руками, шаг за шагом</h2>
+<p>Terraform сравнивает три вещи: код, state и реальность. <code>plan</code> показывает разницу. <code>apply</code> её устраняет.</p>
+<table>
+<thead>
+<tr>
+<th>Слово</th>
+<th>Смысл</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>provider</td>
+<td>плагин, который говорит с API (Azure, Databricks, Kubernetes)</td>
+</tr>
+<tr>
+<td>resource</td>
+<td>объект, которым управляет Terraform</td>
+</tr>
+<tr>
+<td>state</td>
+<td>память Terraform: какие объекты он создал</td>
+</tr>
+<tr>
+<td>drift</td>
+<td>кто-то изменил реальность мимо кода</td>
+</tr>
+</tbody>
+</table>
+<h3>Часть 1. Без облака</h3>
+<p>Terraform создаёт два текстовых файла. Открой <code>00-basics/main.tf</code> и прочитай его.</p>
+<pre><code class="language-bash">cd terraform/00-basics
+terraform init
+terraform plan
+</code></pre>
+<p>Ожидай: <code>Plan: 3 to add, 0 to change, 0 to destroy.</code></p>
+<pre><code class="language-bash">terraform apply
+cat out/api.txt
+terraform plan
+</code></pre>
+<p>Напиши <code>yes</code>. Второй <code>plan</code> покажет <code>No changes</code>. Это idempotency: повтор ничего не меняет.</p>
+<h4>State</h4>
+<pre><code class="language-bash">terraform state list
+terraform state show 'local_file.config[&quot;api&quot;]'
+</code></pre>
+<p>State хранит и секреты открытым текстом. Поэтому он не лежит в git. В команде его держат в Azure Storage с блокировкой.</p>
+<h4>Drift</h4>
+<pre><code class="language-bash">echo broken &gt; out/api.txt
+terraform plan
+terraform apply
+cat out/api.txt
+</code></pre>
+<p>Terraform видит чужую правку и возвращает файл к коду. <code>plan</code> покажет <code>Plan: 1 to add</code>.</p>
+<h4>Replace: самое опасное место</h4>
+<pre><code class="language-bash">terraform plan -var team=shop
+</code></pre>
+<p>Ожидай: <code>must be replaced</code>, <code>forces replacement</code>, <code>Plan: 2 to add, 0 to change, 2 to destroy.</code>
+Для файла это безопасно. Для базы данных это потеря данных. Всегда ищи слово <code>replaced</code> в plan.</p>
+<h4>for_each</h4>
+<pre><code class="language-bash">terraform plan -var 'services=[&quot;api&quot;,&quot;worker&quot;,&quot;relay&quot;]'
+</code></pre>
+<p>Ожидай: <code>Plan: 1 to add</code>. Старые файлы не меняются.</p>
+<pre><code class="language-bash">terraform destroy
+</code></pre>
+<h3>Часть 2. Кластер</h3>
+<p>Прочитай <code>01-cluster/main.tf</code>. Он создаёт один control plane и два worker. Порт 8080 на Mac ведёт на порт 30080 в кластере.</p>
+<pre><code class="language-bash">cd ../01-cluster
+terraform plan
+terraform output
+</code></pre>
+<p>Ожидай: <code>No changes</code> и <code>context = "kind-k8s-lab"</code>.</p>
+<h3>Часть 3. Платформа</h3>
+<p>Прочитай <code>02-platform</code>: <code>namespaces.tf</code>, <code>credentials.tf</code>, <code>helm.tf</code>.</p>
+<p>Сделай drift в живом кластере:</p>
+<pre><code class="language-bash">cd ../02-platform
+kubectl --context kind-k8s-lab label ns lessons managed-by=me --overwrite
+terraform plan
+terraform apply
+</code></pre>
+<p>Ожидай: <code>"managed-by" = "me" -&gt; "terraform"</code> и <code>Plan: 0 to add, 1 to change, 0 to destroy.</code></p>
+<h3>Вопросы себе</h3>
+<ol>
+<li>Почему кластер и платформа лежат в разных папках?</li>
+<li>Что случится, если удалить файл state и запустить <code>apply</code>?</li>
+<li>Чем <code>apply</code> в Terraform похож на <code>kubectl apply</code>, а чем нет?</li>
+</ol>
+<details>
+<summary>Ответы</summary>
+<ol>
+<li>У них разная жизнь. Provider <code>kubernetes</code> требует готовый кластер. Ошибка в платформе не заденет кластер.</li>
+<li>Terraform забудет свои объекты и захочет создать их снова. Получишь ошибку <code>already exists</code>.</li>
+<li>Оба сравнивают желаемое с реальным. Terraform делает это только при запуске. Kubernetes делает это постоянно.</li>
+</ol>
+</details></section><section id="p21"><p class="mute"><code>k8s-lab-shop/STEPS.md</code></p><h2>Shop в Kubernetes: шаги руками</h2>
+<p>Все команды запускай из папки <code>k8s-lab-shop</code>. Сначала сделай alias:</p>
+<pre><code class="language-bash">alias k=&quot;kubectl --context kind-k8s-lab -n shop&quot;
+</code></pre>
+<p>Имена pod у тебя будут другие. Числа тоже немного другие.</p>
+<h3>Как это устроено</h3>
+<pre><code>browser -&gt; Traefik (Ingress) -&gt; Service shop-api -&gt; pods shop-api (2..8) -&gt; Postgres
+                                                                              |
+                                                       outbox -&gt; relay -&gt; Kafka shop.orders.v1
+</code></pre>
+<ul>
+<li><code>Deployment</code> держит нужное число одинаковых pod.</li>
+<li><code>StatefulSet</code> даёт Postgres постоянное имя и свой диск (<code>PVC</code>).</li>
+<li><code>Service</code> даёт один адрес для многих pod.</li>
+<li><code>Ingress</code> пускает HTTP снаружи по имени <code>shop.localhost</code>.</li>
+<li><code>HPA</code> добавляет и убирает pod по CPU.</li>
+<li>Outbox: событие сохраняется в той же транзакции, что и заказ. <code>relay</code> отправляет его позже.</li>
+</ul>
+<h3>1. Build</h3>
+<pre><code class="language-bash">make test
+make image
+</code></pre>
+<p><code>make test</code> поднимает временный Postgres в Docker и удаляет его.</p>
+<pre><code>21 passed
+</code></pre>
+<p><code>make image</code> собирает <code>shop-api:0.1.0</code> и копирует его в nodes кластера.</p>
+<h3>2. Deploy</h3>
+<pre><code class="language-bash">make deploy
+k get pods -o wide
+</code></pre>
+<pre><code>NAME                        READY   STATUS      RESTARTS   NODE
+migrate-d2ltt               0/1     Completed   0          k8s-lab-worker2
+postgres-0                  1/1     Running     0          k8s-lab-worker2
+relay-698b5467b6-xwtcv      1/1     Running     0          k8s-lab-worker2
+shop-api-98d58f74-856lj     1/1     Running     0          k8s-lab-worker
+shop-api-98d58f74-wf9bt     1/1     Running     0          k8s-lab-worker2
+</code></pre>
+<p><code>migrate</code> это Job: создал таблицы и закончил. Два pod <code>shop-api</code> стоят на разных nodes.</p>
+<pre><code class="language-bash">k get svc,ingress,hpa,pdb
+k get endpointslices -l kubernetes.io/service-name=shop-api
+</code></pre>
+<pre><code>NAME             ADDRESSTYPE   PORTS   ENDPOINTS
+shop-api-sxbs2   IPv4          8000    10.244.1.25,10.244.2.41
+</code></pre>
+<p>Это список pod, на которые Service отправляет запросы.</p>
+<h3>3. Открой страницу</h3>
+<p>Открой http://shop.localhost:8080. Нажми <code>Order</code> у любого товара.</p>
+<pre><code>Order 1 created by pod shop-api-98d58f74-856lj
+</code></pre>
+<h3>4. Balancing</h3>
+<p>Обнови страницу несколько раз. Имя pod вверху меняется. Или так:</p>
+<pre><code class="language-bash">for i in 1 2 3 4 5 6; do curl -s http://shop.localhost:8080/whoami; echo; done
+</code></pre>
+<pre><code>{&quot;pod&quot;:&quot;shop-api-98d58f74-856lj&quot;}
+{&quot;pod&quot;:&quot;shop-api-98d58f74-856lj&quot;}
+{&quot;pod&quot;:&quot;shop-api-98d58f74-wf9bt&quot;}
+{&quot;pod&quot;:&quot;shop-api-98d58f74-wf9bt&quot;}
+</code></pre>
+<p>Порядок не строго по очереди: Traefik имеет две копии, каждая считает сама.</p>
+<h3>5. Scale руками</h3>
+<p>HPA управляет числом pod. Сначала убери его, иначе он вернёт своё число.</p>
+<pre><code class="language-bash">k delete hpa shop-api
+k scale deployment shop-api --replicas=4
+k get pods -l app=shop-api
+</code></pre>
+<pre><code>shop-api-78fc7df99f-58lmd   1/1     Running   0          11m
+shop-api-78fc7df99f-7qhrp   1/1     Running   0          4s
+shop-api-78fc7df99f-bnc27   1/1     Running   0          4s
+shop-api-78fc7df99f-wcpjb   1/1     Running   0          11m
+</code></pre>
+<p>Новый pod готов за несколько секунд. Верни всё назад:</p>
+<pre><code class="language-bash">k scale deployment shop-api --replicas=2
+k apply -f k8s/50-hpa.yaml
+</code></pre>
+<h3>6. Нагрузка и HPA</h3>
+<p>Подожди минуту после apply. Терминал A:</p>
+<pre><code class="language-bash">k get hpa shop-api -w
+</code></pre>
+<p>Терминал B:</p>
+<pre><code class="language-bash">make load SECONDS_LOAD=90 RATE=120
+</code></pre>
+<p>В терминале A:</p>
+<pre><code>shop-api   Deployment/shop-api   cpu: 175%/60%   2     8     2
+shop-api   Deployment/shop-api   cpu: 180%/60%   2     8     6
+shop-api   Deployment/shop-api   cpu: 2%/60%     2     8     3
+shop-api   Deployment/shop-api   cpu: 2%/60%     2     8     2
+</code></pre>
+<p>HPA смотрит на CPU относительно <code>requests</code> (100m). 175% значит примерно 175m на pod.</p>
+<p>С <code>RATE=120</code> я видел рост с 2 до 8 pods. С <code>RATE=40</code> рост меньше: до 3 или до 6.</p>
+<p>Отчёт нагрузки (пример за 60 секунд с <code>RATE=40</code>):</p>
+<pre><code>60 s: 2400 orders created, 1914 paid
+requests per pod:
+  shop-api-98d58f74-6m7cl          213
+  shop-api-98d58f74-856lj          1690
+  shop-api-98d58f74-m87jv          212
+  shop-api-98d58f74-m9zkb          214
+  shop-api-98d58f74-mx6rg          295
+  shop-api-98d58f74-wf9bt          1690
+latency p50 56 ms, p95 1479 ms
+errors: 0
+</code></pre>
+<ul>
+<li>Два старых pod получили больше: новые появились примерно через минуту.</li>
+<li>p95 высокий, пока два pod перегружены. Scaling не мгновенный.</li>
+<li>Без новой нагрузки HPA убирает pod примерно через минуту.</li>
+</ul>
+<pre><code class="language-bash">k describe hpa shop-api
+</code></pre>
+<p>Внизу есть events: <code>New size: 6</code>, потом <code>New size: 2</code>.</p>
+<h3>7. Удали pod под нагрузкой</h3>
+<p>Терминал A:</p>
+<pre><code class="language-bash">make load
+</code></pre>
+<p>Терминал B, пока идёт нагрузка:</p>
+<pre><code class="language-bash">k get pods -l app=shop-api
+k delete pod &lt;имя одного pod&gt;
+k get pods -l app=shop-api -w
+</code></pre>
+<p>Отчёт (два удаления за 40 секунд):</p>
+<pre><code>40 s: 1000 orders created, 809 paid
+errors: 0
+</code></pre>
+<p>Почему ноль ошибок:</p>
+<ul>
+<li><code>Deployment</code> сразу создаёт замену.</li>
+<li><code>preStop</code> ждёт 8 секунд, пока Traefik уберёт pod из списка.</li>
+<li>Потом приложение заканчивает начатые запросы и выходит.</li>
+</ul>
+<h3>8. Удали Postgres</h3>
+<pre><code class="language-bash">k exec postgres-0 -- psql -U shop -d shop -c &quot;SELECT count(*) FROM orders&quot;
+k delete pod postgres-0
+k wait --for=condition=ready pod/postgres-0 --timeout=90s
+k exec postgres-0 -- psql -U shop -d shop -c &quot;SELECT count(*) FROM orders&quot;
+</code></pre>
+<pre><code> 4700
+pod &quot;postgres-0&quot; deleted from shop namespace
+pod/postgres-0 condition met
+ 4700
+</code></pre>
+<p>Pod новый, данные старые: они лежат на <code>PVC</code>. Пока Postgres нет, запросы ждут или получают ошибку. Это одна база без реплики.</p>
+<pre><code class="language-bash">k get pvc
+</code></pre>
+<h3>9. События в Kafka</h3>
+<pre><code class="language-bash">make events
+</code></pre>
+<pre><code>199 {&quot;items&quot;: [...], &quot;status&quot;: &quot;created&quot;, &quot;country&quot;: &quot;HU&quot;, &quot;event_id&quot;: &quot;e607c914-...&quot;, &quot;order_id&quot;: 9, &quot;event_type&quot;: &quot;order_created&quot;, ...}
+199 {&quot;items&quot;: [...], &quot;status&quot;: &quot;paid&quot;, &quot;country&quot;: &quot;HU&quot;, &quot;event_id&quot;: &quot;f3d39e94-...&quot;, &quot;order_id&quot;: 9, &quot;event_type&quot;: &quot;order_paid&quot;, ...}
+Processed a total of 5 messages
+</code></pre>
+<p>Первое число это key (<code>customer_id</code>). События одного клиента попадают в одну partition.</p>
+<h3>10. Kafka не отвечает</h3>
+<p>Саму Kafka не трогаем: она общая. Даём <code>relay</code> неправильный адрес.</p>
+<pre><code class="language-bash">k set env deployment/relay KAFKA_BOOTSTRAP_SERVERS=wrong-kafka:9092
+make load SECONDS_LOAD=15 RATE=20
+k exec postgres-0 -- psql -U shop -d shop -c &quot;SELECT count(*) FROM outbox WHERE sent_at IS NULL&quot;
+</code></pre>
+<pre><code>errors: 0
+ 540
+</code></pre>
+<p>Заказы принимаются, события ждут в <code>outbox</code>. Теперь почини:</p>
+<pre><code class="language-bash">k apply -f k8s/40-relay.yaml
+k logs deploy/relay --tail=5
+</code></pre>
+<pre><code>relay started, Kafka kafka.streaming.svc.cluster.local:9092
+sent 200 events
+sent 140 events
+</code></pre>
+<p>Число ожидающих событий снова <code>0</code>.</p>
+<h3>11. Дубликаты</h3>
+<p><code>relay</code> работает at-least-once: событие может прийти дважды. Сделай это специально:</p>
+<pre><code class="language-bash">k exec postgres-0 -- psql -U shop -d shop -c &quot;UPDATE outbox SET sent_at = NULL WHERE id IN (SELECT id FROM outbox ORDER BY id DESC LIMIT 3)&quot;
+k logs deploy/relay --tail=1
+</code></pre>
+<pre><code>sent 3 events
+</code></pre>
+<p>В Kafka теперь 3 копии с тем же <code>event_id</code>. Consumer обязан убирать дубликаты по <code>event_id</code>.</p>
+<h3>12. Rolling update и rollback</h3>
+<p>Выкатываем версию, которой не существует.</p>
+<pre><code class="language-bash">k set image deployment/shop-api api=shop-api:0.2.0
+k get pods -l app=shop-api
+curl -s http://shop.localhost:8080/whoami
+</code></pre>
+<pre><code>shop-api-76fc9754fb-nnrcs   0/1     ImagePullBackOff   0          25s
+shop-api-78fc7df99f-58lmd   1/1     Running            0          11m
+shop-api-78fc7df99f-wcpjb   1/1     Running            0          11m
+{&quot;pod&quot;:&quot;shop-api-78fc7df99f-wcpjb&quot;}
+</code></pre>
+<p>Сайт работает: <code>maxUnavailable: 0</code> не убирает старые pod, пока новые не готовы. Откат:</p>
+<pre><code class="language-bash">k rollout undo deployment/shop-api
+k rollout status deployment/shop-api
+</code></pre>
+<pre><code>deployment.apps/shop-api rolled back
+deployment &quot;shop-api&quot; successfully rolled out
+</code></pre>
+<p><code>kubectl</code> покажет Warning про <code>apply</code>. После упражнения выполни <code>k apply -f k8s/30-api.yaml</code>.</p>
+<h3>Дальше</h3>
+<ul>
+<li>База руками: <code>oltp-lab/STEPS.md</code>.</li>
+<li><code>make psql</code> открывает базу магазина.</li>
+<li><code>make clean</code> удаляет shop и все данные. Kafka и её события остаются.</li>
+</ul></section><section id="p22"><p class="mute"><code>k8s-lab-shop/oltp-lab/STEPS.md</code></p><h2>Postgres руками: что такое OLTP</h2>
+<p>OLTP база обслуживает много коротких операций: один заказ, одна оплата. OLAP (Databricks, ClickHouse) считает итоги по миллионам строк.</p>
+<p>Все упражнения идут в отдельной базе <code>lab</code>. Данные магазина они не трогают.</p>
+<h3>0. Подготовка</h3>
+<pre><code class="language-bash">alias k=&quot;kubectl --context kind-k8s-lab -n shop&quot;
+k exec postgres-0 -- psql -U shop -d shop -c &quot;CREATE DATABASE lab&quot;
+</code></pre>
+<p>Открой два терминала. Назови их A и B. В каждом запусти:</p>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n shop exec -it postgres-0 -- psql -U shop -d lab
+</code></pre>
+<p>Ты увидишь приглашение <code>lab=#</code>. Выход: <code>\q</code>.</p>
+<h3>1. Transaction и rollback</h3>
+<p>Transaction значит: либо всё, либо ничего. Переводим 500 от Anna к Ben. У Anna только 100.</p>
+<p>Терминал A:</p>
+<pre><code class="language-sql">CREATE TABLE account (id int PRIMARY KEY, owner text, balance int CHECK (balance &gt;= 0));
+INSERT INTO account VALUES (1, 'Anna', 100), (2, 'Ben', 100);
+BEGIN;
+UPDATE account SET balance = balance + 500 WHERE id = 2;
+UPDATE account SET balance = balance - 500 WHERE id = 1;
+SELECT * FROM account;
+ROLLBACK;
+SELECT * FROM account ORDER BY id;
+</code></pre>
+<p>Ожидаемый вывод:</p>
+<pre><code>UPDATE 1
+ERROR:  new row for relation &quot;account&quot; violates check constraint &quot;account_balance_check&quot;
+DETAIL:  Failing row contains (1, Anna, -400).
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK
+ id | owner | balance
+----+-------+---------
+  1 | Anna  |     100
+  2 | Ben   |     100
+</code></pre>
+<p>Ben не получил 500, хотя первый <code>UPDATE</code> прошёл. Это atomicity. <code>CHECK</code> защищает данные внутри самой базы.</p>
+<h3>2. Row lock: две сессии</h3>
+<table>
+<thead>
+<tr>
+<th>Шаг</th>
+<th>Терминал</th>
+<th>Команда</th>
+<th>Что видишь</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A</td>
+<td><code>BEGIN;</code></td>
+<td><code>BEGIN</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>A</td>
+<td><code>UPDATE account SET balance = balance - 10 WHERE id = 1;</code></td>
+<td><code>UPDATE 1</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>B</td>
+<td><code>SELECT balance FROM account WHERE id = 1;</code></td>
+<td><code>100</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>B</td>
+<td><code>UPDATE account SET balance = balance - 20 WHERE id = 1;</code></td>
+<td>ничего, B ждёт</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A</td>
+<td>запрос ниже</td>
+<td><code>wait_event_type = Lock</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>A</td>
+<td><code>COMMIT;</code></td>
+<td>в B сразу появляется <code>UPDATE 1</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>B</td>
+<td><code>SELECT balance FROM account WHERE id = 1;</code></td>
+<td><code>70</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-sql">SELECT pid, wait_event_type, state, left(query, 50) AS query FROM pg_stat_activity WHERE datname = 'lab' ORDER BY pid;
+</code></pre>
+<pre><code> pid  | wait_event_type | state  |                       query
+------+-----------------+--------+----------------------------------------------------
+ 1304 |                 | active | SELECT pid, wait_event_type, state, left(query, 50
+ 1305 | Lock            | active | UPDATE account SET balance = balance - 20 WHERE id
+</code></pre>
+<p>Выводы:</p>
+<ul>
+<li>Читатель не ждёт писателя. B видел старое значение <code>100</code>.</li>
+<li>Писатель ждёт писателя. Lock стоит на одной строке, не на таблице.</li>
+</ul>
+<h3>3. Oversell без lock</h3>
+<p>Остался один билет. Два покупателя одновременно проверяют stock. Приложение само считает новое значение <code>1 - 1</code>.</p>
+<p>Терминал A: создай таблицу.</p>
+<pre><code class="language-sql">CREATE TABLE ticket (id int PRIMARY KEY, stock int, sold int);
+INSERT INTO ticket VALUES (1, 1, 0);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Шаг</th>
+<th>Терминал</th>
+<th>Команда</th>
+<th>Что видишь</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A и B</td>
+<td><code>BEGIN;</code></td>
+<td><code>BEGIN</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>A и B</td>
+<td><code>SELECT stock FROM ticket WHERE id = 1;</code></td>
+<td>оба видят <code>1</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>A</td>
+<td><code>UPDATE ticket SET stock = 1 - 1, sold = sold + 1 WHERE id = 1;</code></td>
+<td><code>UPDATE 1</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>B</td>
+<td>та же команда</td>
+<td>B ждёт</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A</td>
+<td><code>COMMIT;</code></td>
+<td>в B появляется <code>UPDATE 1</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>B</td>
+<td><code>COMMIT;</code></td>
+<td><code>COMMIT</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>A</td>
+<td><code>SELECT * FROM ticket;</code></td>
+<td><code>stock = 0, sold = 2</code></td>
+</tr>
+</tbody>
+</table>
+<p>Один билет продан двум людям. Lock был, но слишком поздно: B уже прочитал старое число.</p>
+<h3>4. То же самое с FOR UPDATE</h3>
+<p>Терминал A:</p>
+<pre><code class="language-sql">UPDATE ticket SET stock = 1, sold = 0;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Шаг</th>
+<th>Терминал</th>
+<th>Команда</th>
+<th>Что видишь</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A</td>
+<td><code>BEGIN;</code></td>
+<td><code>BEGIN</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>A</td>
+<td><code>SELECT stock FROM ticket WHERE id = 1 FOR UPDATE;</code></td>
+<td><code>1</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>B</td>
+<td><code>BEGIN;</code></td>
+<td><code>BEGIN</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>B</td>
+<td><code>SELECT stock FROM ticket WHERE id = 1 FOR UPDATE;</code></td>
+<td>B ждёт уже на чтении</td>
+</tr>
+<tr>
+<td>5</td>
+<td>A</td>
+<td><code>UPDATE ticket SET stock = stock - 1, sold = sold + 1 WHERE id = 1;</code></td>
+<td><code>UPDATE 1</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>A</td>
+<td><code>COMMIT;</code></td>
+<td>в B появляется <code>0</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>B</td>
+<td><code>ROLLBACK;</code></td>
+<td>билетов нет, заказ отменён</td>
+</tr>
+<tr>
+<td>8</td>
+<td>A</td>
+<td><code>SELECT * FROM ticket;</code></td>
+<td><code>stock = 0, sold = 1</code></td>
+</tr>
+</tbody>
+</table>
+<p>Именно так работает <code>app/orders.py</code>. Открой функцию <code>create_order</code> и найди <code>FOR UPDATE</code>.</p>
+<h3>5. Deadlock</h3>
+<p>Две транзакции берут те же строки в разном порядке.</p>
+<table>
+<thead>
+<tr>
+<th>Шаг</th>
+<th>Терминал</th>
+<th>Команда</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>A</td>
+<td><code>BEGIN;</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>A</td>
+<td><code>UPDATE account SET balance = balance - 1 WHERE id = 1;</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>B</td>
+<td><code>BEGIN;</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>B</td>
+<td><code>UPDATE account SET balance = balance - 1 WHERE id = 2;</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>A</td>
+<td><code>UPDATE account SET balance = balance + 1 WHERE id = 2;</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>B</td>
+<td><code>UPDATE account SET balance = balance + 1 WHERE id = 1;</code></td>
+</tr>
+</tbody>
+</table>
+<p>Примерно через секунду Postgres убивает одну транзакцию:</p>
+<pre><code>ERROR:  deadlock detected
+DETAIL:  Process 1304 waits for ShareLock on transaction 10376; blocked by process 1305.
+Process 1305 waits for ShareLock on transaction 10375; blocked by process 1304.
+</code></pre>
+<p>Сделай <code>COMMIT;</code> в обоих терминалах. У проигравшего терминала ответ будет <code>ROLLBACK</code>.</p>
+<p>Защита: всегда блокируй строки в одном порядке. Наше приложение делает <code>ORDER BY id FOR UPDATE</code>.</p>
+<h3>6. Index и EXPLAIN ANALYZE</h3>
+<p>Терминал A. Создаём 2 миллиона строк, это несколько секунд.</p>
+<pre><code class="language-sql">CREATE TABLE sales (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int, category text, amount_cents int, created_at timestamptz);
+INSERT INTO sales (customer_id, category, amount_cents, created_at)
+SELECT 1 + (random() * 99999)::int,
+       (ARRAY['coffee','tea','equipment','sweets'])[1 + n % 4],
+       100 + (random() * 5000)::int,
+       now() - random() * interval '365 days'
+FROM generate_series(1, 2000000) AS n;
+ANALYZE sales;
+EXPLAIN ANALYZE SELECT * FROM sales WHERE customer_id = 4242;
+</code></pre>
+<pre><code> Gather  (cost=1000.00..26686.77 rows=21 width=31) (actual time=3.121..28.190 rows=14.00 loops=1)
+   Buffers: shared hit=12308 read=2960
+   -&gt;  Parallel Seq Scan on sales
+         Rows Removed by Filter: 666662
+ Execution Time: 28.209 ms
+</code></pre>
+<p><code>Seq Scan</code> читает всю таблицу ради 14 строк. Три процесса читают 15 268 страниц по 8 KB.</p>
+<pre><code class="language-sql">CREATE INDEX sales_customer_idx ON sales (customer_id);
+EXPLAIN ANALYZE SELECT * FROM sales WHERE customer_id = 4242;
+</code></pre>
+<pre><code> Bitmap Heap Scan on sales  (actual time=0.344..0.558 rows=14.00 loops=1)
+   Buffers: shared hit=10 read=7
+   -&gt;  Bitmap Index Scan on sales_customer_idx
+ Execution Time: 0.572 ms
+</code></pre>
+<p>Стало в 50 раз быстрее: 17 страниц вместо 15 268. Цена: index занимает 15 MB и замедляет каждый <code>INSERT</code>.</p>
+<pre><code class="language-sql">SELECT pg_size_pretty(pg_table_size('sales')), pg_size_pretty(pg_relation_size('sales_customer_idx'));
+</code></pre>
+<h3>7. Почему аналитика здесь плохая идея</h3>
+<pre><code class="language-sql">EXPLAIN (ANALYZE, BUFFERS)
+SELECT category, date_trunc('month', created_at) AS month, sum(amount_cents) FROM sales GROUP BY 1, 2;
+</code></pre>
+<pre><code> HashAggregate  (actual time=1364.458..1364.659 rows=52.00 loops=1)
+   Buffers: shared hit=13064 read=2204
+   -&gt;  Seq Scan on sales  (actual time=8.695..676.557 rows=2000000.00 loops=1)
+ Execution Time: 1410.141 ms
+</code></pre>
+<p>Почему это плохо:</p>
+<ul>
+<li>Postgres хранит строки целиком. Нужны 3 колонки, а читаются все.</li>
+<li>Index тут не помогает: нужны все строки.</li>
+<li>Запрос занимает CPU и память, которые нужны заказам.</li>
+<li>Заказ длится миллисекунды, этот запрос идёт 1,4 секунды.</li>
+</ul>
+<p>Поэтому события уходят через Kafka в ClickHouse. Там колонки и аналитика.</p>
+<h3>8. MVCC и VACUUM</h3>
+<p><code>UPDATE</code> в Postgres не меняет строку. Он пишет новую версию. Старая остаётся.</p>
+<pre><code class="language-sql">SELECT ctid, xmin, xmax, * FROM account ORDER BY id;
+UPDATE account SET balance = balance + 1 WHERE id = 1;
+SELECT ctid, xmin, xmax, * FROM account ORDER BY id;
+</code></pre>
+<pre><code> ctid  | xmin  | xmax | id | owner | balance
+ (0,8) | 10376 |    0 |  1 | Anna  |      71
+ ...
+ (0,9) | 10382 |    0 |  1 | Anna  |      72
+</code></pre>
+<p><code>ctid</code> это адрес строки. Он изменился: это новая версия. <code>xmin</code> это номер транзакции, которая её создала.</p>
+<p>Теперь на большой таблице. Отключаем autovacuum, чтобы увидеть мусор.</p>
+<pre><code class="language-sql">ALTER TABLE sales SET (autovacuum_enabled = false);
+SELECT pg_size_pretty(pg_table_size('sales'));
+UPDATE sales SET amount_cents = amount_cents + 1;
+SELECT pg_size_pretty(pg_table_size('sales'));
+SELECT pg_stat_force_next_flush();
+SELECT n_live_tup, n_dead_tup FROM pg_stat_user_tables WHERE relname = 'sales';
+</code></pre>
+<pre><code> 119 MB
+UPDATE 2000000
+ 239 MB
+ n_live_tup | n_dead_tup
+    2000000 |    2000000
+</code></pre>
+<pre><code class="language-sql">VACUUM (VERBOSE) sales;
+SELECT n_live_tup, n_dead_tup FROM pg_stat_user_tables WHERE relname = 'sales';
+SELECT pg_size_pretty(pg_table_size('sales'));
+VACUUM FULL sales;
+SELECT pg_size_pretty(pg_table_size('sales'));
+</code></pre>
+<pre><code>tuples: 2000000 removed, 2000000 remain
+    2000000 |          0
+ 239 MB
+ 119 MB
+</code></pre>
+<ul>
+<li><code>VACUUM</code> освобождает место внутри файла для новых строк. Файл не уменьшается.</li>
+<li><code>VACUUM FULL</code> переписывает таблицу и уменьшает файл. Он блокирует таблицу полностью.</li>
+<li>В production работает autovacuum. В Delta Lake похожую роль играют <code>OPTIMIZE</code> и <code>VACUUM</code>.</li>
+</ul>
+<h3>9. Уборка</h3>
+<p>Выйди из обоих терминалов (<code>\q</code>). Потом:</p>
+<pre><code class="language-bash">k exec postgres-0 -- psql -U shop -d shop -c &quot;DROP DATABASE lab&quot;
+</code></pre></section><section id="p23"><p class="mute"><code>k8s-lab-analytics/STEPS.md</code></p><h2>Аналитика: шаг за шагом</h2>
+<p>Путь данных: <code>shop</code> → Kafka → ClickHouse → dbt → marts. Airflow запускает dbt.</p>
+<p>Открой два терминала. В первом вводи команды. Во втором смотри на pods:</p>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n airflow get pods -w
+</code></pre>
+<p>Все команды <code>make</code> запускай в папке <code>k8s-lab-analytics</code>.</p>
+<h3>1. Разверни всё</h3>
+<pre><code class="language-bash">make images
+make deploy
+</code></pre>
+<p><code>make images</code> собирает два images и копирует их в nodes кластера:</p>
+<ul>
+<li><code>dbt-shop:0.1.0</code>: dbt и модели.</li>
+<li><code>airflow-lab:0.1.0</code>: Airflow, Cosmos, DAG и <code>manifest.json</code> из первого image.</li>
+</ul>
+<p><code>make deploy</code> ставит ClickHouse и Airflow. Проверь результат:</p>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n analytics get pods,pvc
+</code></pre>
+<pre><code>pod/clickhouse-0            1/1     Running
+pod/clickhouse-init-6zpsn   0/1     Completed   1 (restart)
+persistentvolumeclaim/data-clickhouse-0   Bound   5Gi   RWO
+</code></pre>
+<ul>
+<li><code>clickhouse-0</code> хранит данные. Это StatefulSet: имя pod и его диск не меняются.</li>
+<li><code>clickhouse-init</code> один раз создаёт таблицы. Это Job: он закончил работу и стоит в <code>Completed</code>.</li>
+<li>Один restart у Job нормален. Job стартовал раньше сервера, упал, и Kubernetes повторил попытку.</li>
+</ul>
+<p>Покажи пароли. Первая строка для Airflow, вторая для ClickHouse:</p>
+<pre><code class="language-bash">make password
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Что</th>
+<th>Адрес</th>
+<th>Логин</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Airflow</td>
+<td>http://airflow.localhost:8080</td>
+<td><code>admin</code></td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>http://clickhouse.localhost:8080/play</td>
+<td><code>analytics</code></td>
+</tr>
+</tbody>
+</table>
+<p>Helm печатает <code>password: admin</code>. Это текст chart по умолчанию, он здесь неверный.</p>
+<h3>2. Задай вопрос ClickHouse</h3>
+<pre><code class="language-bash">make query
+</code></pre>
+<pre><code>┌─event_type────┬─events─┐
+│ order_paid    │   4000 │
+│ order_created │   5000 │
+└───────────────┴────────┘
+</code></pre>
+<p>Свой запрос передай в <code>Q</code>:</p>
+<pre><code class="language-bash">make query Q=&quot;SELECT country, sum(revenue_eur) AS revenue_eur FROM marts.mart_daily_revenue GROUP BY country ORDER BY country&quot;
+</code></pre>
+<pre><code>┌─country─┬─revenue_eur─┐
+│ AT      │     69889.9 │
+│ CH      │       74830 │
+│ DE      │     69671.9 │
+│ HU      │       70760 │
+└─────────┴─────────────┘
+</code></pre>
+<p>Таблицы в базе <code>shop</code> (файл <code>clickhouse/sql/01_ingest.sql</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Таблица</th>
+<th>Роль</th>
+<th>Похоже в Databricks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>orders_queue</code></td>
+<td>читает Kafka, ничего не хранит</td>
+<td><code>readStream</code></td>
+</tr>
+<tr>
+<td><code>orders_queue_to_raw</code></td>
+<td>переносит новые строки</td>
+<td><code>writeStream</code></td>
+</tr>
+<tr>
+<td><code>raw_order_events</code></td>
+<td>хранит события</td>
+<td>bronze table</td>
+</tr>
+<tr>
+<td><code>rejected_order_events</code></td>
+<td>хранит плохие сообщения и причину</td>
+<td>rescued data</td>
+</tr>
+</tbody>
+</table>
+<p>Revenue считаем только по событию <code>order_paid</code>. Неоплаченный заказ даёт revenue 0.</p>
+<h3>3. Посмотри consumer lag</h3>
+<p>Lag показывает, сколько сообщений Kafka уже имеет, а ClickHouse ещё не прочитал.</p>
+<pre><code class="language-bash">make lag
+</code></pre>
+<pre><code>GROUP                  TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
+clickhouse-shop-orders shop.orders.v1  0          1577            1577            0
+clickhouse-shop-orders shop.orders.v1  1          1422            1422            0
+</code></pre>
+<p>Теперь дай нагрузку. В другом терминале запусти <code>make load</code> в папке <code>k8s-lab-shop</code>. Сразу повтори <code>make lag</code>.</p>
+<p>Во время нагрузки я видел lag от 1 до 8. ClickHouse пишет пачками каждые 2 секунды. Поэтому lag растёт и снова падает до 0.</p>
+<h3>4. Отправь дубликат</h3>
+<p>Kafka может доставить одно событие дважды. Проверь это на отдельном topic:</p>
+<pre><code class="language-bash">make test-ingest
+</code></pre>
+<pre><code>OK    unique good events: 3
+OK    paid cents, duplicate not counted: 4470
+OK    rejected messages: 3
+</code></pre>
+<p>Тест отправил 7 сообщений: одно повторное и три плохих. Плохие попали в <code>rejected_order_events</code>, хорошие прошли.</p>
+<p>Теперь посмотри, что даёт <code>FINAL</code>. Сначала останови merge и вставь копии 500 заказов:</p>
+<pre><code class="language-bash">clickhouse/ch.sh --query &quot;SYSTEM STOP MERGES raw_order_events; INSERT INTO raw_order_events SELECT * REPLACE(now64(3) AS ingested_at) FROM raw_order_events FINAL WHERE order_id &lt;= 500&quot;
+make query Q=&quot;SELECT count(), sumIf(total_cents, event_type = 'order_paid') AS cents FROM raw_order_events&quot;
+make query Q=&quot;SELECT count(), sumIf(total_cents, event_type = 'order_paid') AS cents FROM raw_order_events FINAL&quot;
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Запрос</th>
+<th>Строки</th>
+<th>Revenue, cents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>без <code>FINAL</code></td>
+<td>9894</td>
+<td>31288440 (неверно)</td>
+</tr>
+<tr>
+<td>с <code>FINAL</code></td>
+<td>9000</td>
+<td>28515180 (верно)</td>
+</tr>
+</tbody>
+</table>
+<p><code>ReplacingMergeTree</code> удаляет копии позже, в фоне. <code>FINAL</code> убирает их прямо при чтении. Поэтому модель <code>stg_order_events</code> читает с <code>FINAL</code>.</p>
+<p>Верни всё на место:</p>
+<pre><code class="language-bash">clickhouse/ch.sh --query &quot;SYSTEM START MERGES raw_order_events; OPTIMIZE TABLE raw_order_events FINAL&quot;
+</code></pre>
+<h3>5. Удали pod ClickHouse</h3>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n analytics delete pod clickhouse-0
+kubectl --context kind-k8s-lab -n analytics rollout status statefulset/clickhouse
+make query
+</code></pre>
+<p>Цифры те же. Pod новый, а диск (PVC) старый. Kafka помнит offset, поэтому ClickHouse продолжает с того же места.</p>
+<h3>6. Запусти DAG</h3>
+<p>Сначала запусти dbt без Airflow, одним pod:</p>
+<pre><code class="language-bash">make dbt-build
+</code></pre>
+<pre><code>Done. PASS=18 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=18
+</code></pre>
+<p>Теперь то же через Airflow:</p>
+<pre><code class="language-bash">make dag-run
+make dag-status
+</code></pre>
+<p>Во втором терминале появляются pods двух видов:</p>
+<pre><code>shop-analytics-fct-orders-model-build-f4zxsx66   1/1   Running
+fct-orders-model-build-3ri4xbuy                  1/1   Running
+</code></pre>
+<ul>
+<li><code>shop-analytics-...</code> это worker. Его создаёт <code>KubernetesExecutor</code>. Он ждёт dbt и пишет log.</li>
+<li><code>fct-orders-...</code> это pod с dbt. Его создаёт Cosmos. В нём работает одна модель.</li>
+</ul>
+<p>Worker исчезает после работы. Pod с dbt остаётся, чтобы ты прочитал log.</p>
+<p>Один запуск дал 6 pods для 6 моделей и 3 pods для тестов с несколькими источниками. Он занял 84 секунды.</p>
+<p>Тот же dbt одним pod занял 0,5 секунды плюс старт. Pod на модель стоит времени. Взамен ты получаешь:</p>
+<ul>
+<li>свою память для каждой модели;</li>
+<li>retry одной модели, а не всего проекта;</li>
+<li>отдельный log для каждой модели.</li>
+</ul>
+<h3>7. Прочитай log одного pod</h3>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n airflow get pods -l app=dbt
+kubectl --context kind-k8s-lab -n airflow logs &lt;имя pod&gt;
+</code></pre>
+<p>Тот же log есть в Airflow UI: DAG <code>shop_analytics</code> → run → task → Logs.</p>
+<p>Посмотри, какая команда работала в pod и сколько памяти он получил:</p>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n airflow describe pod &lt;имя pod&gt;
+</code></pre>
+<h3>8. Сломай модель</h3>
+<p>Открой <code>dbt/models/marts/fct_orders.sql</code>. Замени <code>any(total_cents)</code> на <code>any(total_cent)</code>. Затем:</p>
+<pre><code class="language-bash">make dbt-image
+make dag-run
+</code></pre>
+<p>Меняется только SQL, поэтому image Airflow не трогай. Новая модель или новая связь требует <code>make images deploy</code>.</p>
+<p>Через минуту посмотри на pods:</p>
+<pre><code>stg-order-events-model-build-yphvr6l9   0/1   Completed
+fct-orders-model-build-ktpxxn1c         0/1   Error
+fct-orders-model-build-ri08fw0t         0/1   Error
+</code></pre>
+<p>Два pods с <code>Error</code>: Airflow повторил задачу один раз. Следующие задачи получили <code>upstream_failed</code>. Прочитай log:</p>
+<pre><code>Database Error in model fct_orders (models/marts/fct_orders.sql)
+Unknown expression or function identifier `total_cent` ... Maybe you meant: ['total_cents']
+</code></pre>
+<p><code>Error</code> значит: программа в pod сама закончила работу с ошибкой. Причина всегда в log.</p>
+<p>Почини:</p>
+<pre><code class="language-bash">git checkout dbt/models/marts/fct_orders.sql
+make dbt-image
+make dag-run
+</code></pre>
+<h3>9. Дай модели мало памяти</h3>
+<pre><code class="language-bash">make dag-run MEMORY=64Mi
+</code></pre>
+<pre><code>stg-order-events-model-build-y73rrfwu   0/1   OOMKilled
+</code></pre>
+<p>Log пустой. Программа не успела ничего написать. Причину знает Kubernetes, а не dbt:</p>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n airflow describe pod &lt;имя pod&gt;
+</code></pre>
+<pre><code>State:      Terminated
+  Reason:   OOMKilled
+  Exit Code: 137
+Limits:
+  memory:  64Mi
+</code></pre>
+<p>Правило: есть log с ошибкой, ищи в коде. Log пустой и код 137, проверь память.</p>
+<p>Почини: запусти с обычной памятью.</p>
+<pre><code class="language-bash">make dag-run
+</code></pre>
+<h3>10. Сравни с магазином</h3>
+<p>Команда в <code>compare/STEPS.md</code> задаёт один вопрос Postgres и ClickHouse. При lag 0 ответы равны:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Заказы</th>
+<th>Оплачены</th>
+<th>Revenue, cents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Postgres</td>
+<td>5000</td>
+<td>4000</td>
+<td>28515180</td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>5000</td>
+<td>4000</td>
+<td>28515180</td>
+</tr>
+</tbody>
+</table>
+<h3>11. Убери за собой</h3>
+<pre><code class="language-bash">make clean-pods
+make clean
+</code></pre>
+<p><code>make clean-pods</code> удаляет только законченные pods с dbt. <code>make clean</code> удаляет ClickHouse, Airflow и их диски вместе с данными.</p>
+<p>После <code>make clean</code> таблицы пустые. <code>make deploy</code> создаёт их снова, но Kafka помнит старый offset. Чтобы прочитать topic с начала, сначала сбрось offset:</p>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n streaming exec kafka-0 -- /opt/kafka/bin/kafka-consumer-groups.sh \
+  --bootstrap-server kafka.streaming.svc.cluster.local:9092 --delete --group clickhouse-shop-orders
+</code></pre>
+<h3>В production по-другому</h3>
+<ul>
+<li>ClickHouse: несколько replicas и operator, или managed service.</li>
+<li>Images: registry и новый tag на каждую версию. Здесь мы перезаписываем один tag, это только для lab.</li>
+<li>Logs Airflow: object storage. Здесь это один диск, поэтому все pods Airflow живут на одном node.</li>
+</ul></section><section id="p24"><p class="mute"><code>k8s-lab-analytics/compare/STEPS.md</code></p><h2>Postgres и ClickHouse: один вопрос, две базы</h2>
+<p>Postgres хранит строки целиком: это row store. ClickHouse хранит каждую колонку отдельно: это column store.</p>
+<h3>1. Живые данные магазина</h3>
+<p>Этот запрос только читает базу магазина:</p>
+<pre><code class="language-bash">kubectl --context kind-k8s-lab -n shop exec -i postgres-0 -- \
+  sh -c 'PGOPTIONS=&quot;-c default_transaction_read_only=on&quot; psql -U &quot;$POSTGRES_USER&quot; -d &quot;$POSTGRES_DB&quot;' &lt; compare/shop_postgres.sql
+clickhouse/ch.sh &lt; compare/shop_clickhouse.sql
+</code></pre>
+<p>Первая команда печатает план запроса. Удали строку <code>EXPLAIN</code> в файле, и увидишь сам ответ. Ответы равны:</p>
+<table>
+<thead>
+<tr>
+<th>country</th>
+<th>Оплачены</th>
+<th>Revenue, cents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AT</td>
+<td>1000</td>
+<td>6988990</td>
+</tr>
+<tr>
+<td>CH</td>
+<td>1034</td>
+<td>7483000</td>
+</tr>
+<tr>
+<td>DE</td>
+<td>989</td>
+<td>6967190</td>
+</tr>
+<tr>
+<td>HU</td>
+<td>977</td>
+<td>7076000</td>
+</tr>
+</tbody>
+</table>
+<p>Postgres ответил за 2 ms. На 5000 заказах разницы нет: отдельная аналитическая база здесь не нужна.</p>
+<h3>2. Пять миллионов строк</h3>
+<pre><code class="language-bash">make compare
+</code></pre>
+<p>Скрипт делает три вещи:</p>
+<ol>
+<li>Создаёт 5 миллионов строк в ClickHouse, таблица <code>compare.orders_5m</code>.</li>
+<li>Копирует их в отдельный временный pod <code>compare-postgres</code>. Базу магазина он не трогает.</li>
+<li>Запускает каждый запрос три раза и показывает третий.</li>
+</ol>
+<pre><code>question     engine      time_ms  rows_read  bytes_read
+03_one_key   postgres    558.75   4999999    861.69 MiB
+03_one_key   clickhouse  84       5000000    28.61 MiB
+04_two_keys  postgres    521.86   4999999    861.69 MiB
+04_two_keys  clickhouse  328      5000000    33.38 MiB
+05_lookup    postgres    0.07     1          56.00 KiB
+05_lookup    clickhouse  52       5000000    38.46 MiB
+
+size on disk: postgres 969 MB, clickhouse 343.50 MiB
+</code></pre>
+<h3>3. Как это читать</h3>
+<p><strong>Сумма по стране (<code>03_one_key</code>).</strong> Обе базы прочитали все строки. Postgres прочитал 862 MiB: все 15 колонок. ClickHouse прочитал 29 MiB: только 3 колонки. Он ответил в 6,7 раза быстрее.</p>
+<p><strong>Сумма по стране и категории (<code>04_two_keys</code>).</strong> ClickHouse читает почти столько же, но отвечает только в 1,6 раза быстрее. Время уходит на группировку по двум текстовым ключам, а не на чтение.</p>
+<p><strong>Один заказ (<code>05_lookup</code>).</strong> Postgres нашёл строку по index за 0,07 ms. ClickHouse прочитал всю колонку <code>order_id</code> и потратил 52 ms. Таблица отсортирована по <code>created_at</code>, поэтому быстрый поиск по <code>order_id</code> невозможен.</p>
+<table>
+<thead>
+<tr>
+<th>Вопрос</th>
+<th>База</th>
+<th>Почему</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Покажи один заказ</td>
+<td>Postgres</td>
+<td>index ведёт сразу к строке</td>
+</tr>
+<tr>
+<td>Измени статус заказа</td>
+<td>Postgres</td>
+<td>transaction меняет одну строку</td>
+</tr>
+<tr>
+<td>Посчитай revenue за год</td>
+<td>ClickHouse</td>
+<td>читает только нужные колонки</td>
+</tr>
+</tbody>
+</table>
+<p>Поэтому магазин пишет в Postgres, а аналитика читает ClickHouse. Kafka соединяет их.</p>
+<h3>4. Условия замера</h3>
+<ul>
+<li>Время примерное. Повтор даёт другие цифры, порядок остаётся.</li>
+<li>ClickHouse использует 2 threads. Postgres использует 3 процесса.</li>
+<li><code>rows_read</code> у Postgres меньше на 1: план округляет среднее по процессам.</li>
+<li><code>bytes_read</code> у ClickHouse это размер после распаковки. У Postgres это pages по 8 KiB, из памяти и с диска.</li>
+<li>Для ClickHouse я выключил <code>use_query_condition_cache</code>. Иначе повторный запрос пропускает блоки, и сравнение нечестное.</li>
+</ul>
+<h3>5. Убери за собой</h3>
+<pre><code class="language-bash">make compare-clean
+</code></pre></section></main></body></html>

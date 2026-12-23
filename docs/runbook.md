@@ -1,6 +1,6 @@
 # Runbook
 
-[Русский](RUNBOOK.ru.md) · [Interactive page](https://aglivin.github.io/k8s-lab/)
+Same content with copy buttons: [interactive page](https://aglivin.github.io/k8s-lab/).
 
 Run all commands in the root folder of the repository.
 

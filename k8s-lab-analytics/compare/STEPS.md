@@ -1,10 +1,10 @@
-# Postgres и ClickHouse: один вопрос, две базы
+# Postgres and ClickHouse: one question, two databases
 
-Postgres хранит строки целиком: это row store. ClickHouse хранит каждую колонку отдельно: это column store.
+Postgres stores whole rows: it is a row store. ClickHouse stores each column separately: it is a column store.
 
-## 1. Живые данные магазина
+## 1. Live shop data
 
-Этот запрос только читает базу магазина:
+This query only reads the shop database:
 
 ```bash
 kubectl --context kind-k8s-lab -n shop exec -i postgres-0 -- \
@@ -12,28 +12,28 @@ kubectl --context kind-k8s-lab -n shop exec -i postgres-0 -- \
 clickhouse/ch.sh < compare/shop_clickhouse.sql
 ```
 
-Первая команда печатает план запроса. Удали строку `EXPLAIN` в файле, и увидишь сам ответ. Ответы равны:
+The first command prints the query plan. Delete the `EXPLAIN` line in the file, and you see the answer itself. The answers are equal:
 
-| country | Оплачены | Revenue, cents |
+| country | Paid | Revenue, cents |
 |---|---|---|
 | AT | 1000 | 6988990 |
 | CH | 1034 | 7483000 |
 | DE | 989 | 6967190 |
 | HU | 977 | 7076000 |
 
-Postgres ответил за 2 ms. На 5000 заказах разницы нет: отдельная аналитическая база здесь не нужна.
+Postgres answered in 2 ms. With 5000 orders there is no difference: you do not need a separate analytics database here.
 
-## 2. Пять миллионов строк
+## 2. Five million rows
 
 ```bash
 make compare
 ```
 
-Скрипт делает три вещи:
+The script does three things:
 
-1. Создаёт 5 миллионов строк в ClickHouse, таблица `compare.orders_5m`.
-2. Копирует их в отдельный временный pod `compare-postgres`. Базу магазина он не трогает.
-3. Запускает каждый запрос три раза и показывает третий.
+1. It creates 5 million rows in ClickHouse, table `compare.orders_5m`.
+2. It copies them into a separate temporary pod, `compare-postgres`. It does not touch the shop database.
+3. It runs each query three times and shows the third run.
 
 ```
 question     engine      time_ms  rows_read  bytes_read
@@ -47,31 +47,31 @@ question     engine      time_ms  rows_read  bytes_read
 size on disk: postgres 969 MB, clickhouse 343.50 MiB
 ```
 
-## 3. Как это читать
+## 3. How to read this
 
-**Сумма по стране (`03_one_key`).** Обе базы прочитали все строки. Postgres прочитал 862 MiB: все 15 колонок. ClickHouse прочитал 29 MiB: только 3 колонки. Он ответил в 6,7 раза быстрее.
+**Sum by country (`03_one_key`).** Both databases read all rows. Postgres read 862 MiB: all 15 columns. ClickHouse read 29 MiB: only 3 columns. It answered 6.7 times faster.
 
-**Сумма по стране и категории (`04_two_keys`).** ClickHouse читает почти столько же, но отвечает только в 1,6 раза быстрее. Время уходит на группировку по двум текстовым ключам, а не на чтение.
+**Sum by country and category (`04_two_keys`).** ClickHouse reads almost as much, but answers only 1.6 times faster. The time goes into grouping by two text keys, not into reading.
 
-**Один заказ (`05_lookup`).** Postgres нашёл строку по index за 0,07 ms. ClickHouse прочитал всю колонку `order_id` и потратил 52 ms. Таблица отсортирована по `created_at`, поэтому быстрый поиск по `order_id` невозможен.
+**One order (`05_lookup`).** Postgres found the row through an index in 0.07 ms. ClickHouse read the whole `order_id` column and spent 52 ms. The table is sorted by `created_at`, so a fast search by `order_id` is not possible.
 
-| Вопрос | База | Почему |
+| Question | Database | Why |
 |---|---|---|
-| Покажи один заказ | Postgres | index ведёт сразу к строке |
-| Измени статус заказа | Postgres | transaction меняет одну строку |
-| Посчитай revenue за год | ClickHouse | читает только нужные колонки |
+| Show one order | Postgres | the index leads straight to the row |
+| Change the status of an order | Postgres | a transaction changes one row |
+| Calculate revenue for a year | ClickHouse | it reads only the needed columns |
 
-Поэтому магазин пишет в Postgres, а аналитика читает ClickHouse. Kafka соединяет их.
+That is why the shop writes to Postgres, and analytics reads from ClickHouse. Kafka connects them.
 
-## 4. Условия замера
+## 4. Measurement conditions
 
-- Время примерное. Повтор даёт другие цифры, порядок остаётся.
-- ClickHouse использует 2 threads. Postgres использует 3 процесса.
-- `rows_read` у Postgres меньше на 1: план округляет среднее по процессам.
-- `bytes_read` у ClickHouse это размер после распаковки. У Postgres это pages по 8 KiB, из памяти и с диска.
-- Для ClickHouse я выключил `use_query_condition_cache`. Иначе повторный запрос пропускает блоки, и сравнение нечестное.
+- Times are approximate. A repeat gives different numbers, but the ranking stays.
+- ClickHouse uses 2 threads. Postgres uses 3 processes.
+- `rows_read` for Postgres is 1 lower: the plan rounds the average across processes.
+- `bytes_read` for ClickHouse is the size after decompression. For Postgres it is 8 KiB pages, from memory and from disk.
+- I turned off `use_query_condition_cache` for ClickHouse. Otherwise a repeated query skips blocks, and the comparison is unfair.
 
-## 5. Убери за собой
+## 5. Clean up
 
 ```bash
 make compare-clean

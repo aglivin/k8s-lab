@@ -11,4 +11,4 @@ make load
 
 Open http://shop.localhost:8080. Hands-on: [STEPS.md](STEPS.md), [oltp-lab/STEPS.md](oltp-lab/STEPS.md).
 
-Needs from the platform repo: namespace `shop`, secret `postgres-credentials`, Traefik, metrics-server, Kafka.
+Needs from `k8s-lab-platform`: namespace `shop`, secret `postgres-credentials`, Traefik, metrics-server, Kafka.

@@ -1,0 +1,147 @@
+{
+  "name": "ci",
+  "aria": "CI: static checks, tests and an end-to-end run on a real cluster",
+  "width": 1200,
+  "height": 280,
+  "lanes": [
+    {
+      "label": "Every pull request and push to main",
+      "x": 8,
+      "y": 14,
+      "w": 1184,
+      "h": 116,
+      "color": "ci"
+    },
+    {
+      "label": "End to end on a fresh kind cluster",
+      "x": 8,
+      "y": 142,
+      "w": 1184,
+      "h": 126,
+      "color": "#34d399"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "lint",
+      "x": 30,
+      "y": 56,
+      "w": 250,
+      "h": 52,
+      "title": "lint",
+      "subtitle": "ruff \u00b7 terraform \u00b7 kubeconform",
+      "color": "ci",
+      "href": "blob/main/.github/workflows/ci.yml"
+    },
+    {
+      "id": "sec",
+      "x": 320,
+      "y": 56,
+      "w": 250,
+      "h": 52,
+      "title": "secrets",
+      "subtitle": "gitleaks over the full history",
+      "color": "ci",
+      "href": "blob/main/.github/workflows/ci.yml"
+    },
+    {
+      "id": "unit",
+      "x": 610,
+      "y": 56,
+      "w": 260,
+      "h": 52,
+      "title": "shop tests",
+      "subtitle": "pytest with a real Postgres",
+      "color": "ci",
+      "href": "tree/main/k8s-lab-shop/tests"
+    },
+    {
+      "id": "docs",
+      "x": 910,
+      "y": 56,
+      "w": 260,
+      "h": 52,
+      "title": "docs tests",
+      "subtitle": "links, diagram boxes, SVG",
+      "color": "ci",
+      "href": "blob/main/tests/test_docs.py"
+    },
+    {
+      "id": "up",
+      "x": 30,
+      "y": 190,
+      "w": 190,
+      "h": 52,
+      "title": "make cluster platform",
+      "subtitle": "Terraform from zero",
+      "color": "tf",
+      "href": "blob/main/k8s-lab-platform/Makefile"
+    },
+    {
+      "id": "br",
+      "x": 260,
+      "y": 190,
+      "w": 190,
+      "h": 52,
+      "title": "10 broken cases",
+      "subtitle": "fail, then heal",
+      "color": "gov",
+      "href": "blob/main/k8s-lab-platform/scripts/check_broken.sh"
+    },
+    {
+      "id": "sh",
+      "x": 490,
+      "y": 190,
+      "w": 190,
+      "h": 52,
+      "title": "shop under load",
+      "subtitle": "zero errors allowed",
+      "color": "az",
+      "href": "blob/main/k8s-lab-shop/load/load.py"
+    },
+    {
+      "id": "an",
+      "x": 720,
+      "y": 190,
+      "w": 190,
+      "h": 52,
+      "title": "dbt build",
+      "subtitle": "6 models \u00b7 12 tests",
+      "color": "gold",
+      "href": "tree/main/k8s-lab-analytics/dbt"
+    },
+    {
+      "id": "rc",
+      "x": 950,
+      "y": 190,
+      "w": 220,
+      "h": 52,
+      "title": "reconcile",
+      "subtitle": "Postgres = ClickHouse",
+      "color": "#34d399",
+      "href": "blob/main/scripts/reconcile.sh"
+    }
+  ],
+  "edges": [
+    {
+      "from": "up",
+      "to": "br",
+      "kind": "tf"
+    },
+    {
+      "from": "br",
+      "to": "sh",
+      "kind": "gov"
+    },
+    {
+      "from": "sh",
+      "to": "an",
+      "kind": "rt"
+    },
+    {
+      "from": "an",
+      "to": "rc",
+      "kind": "default"
+    }
+  ]
+}

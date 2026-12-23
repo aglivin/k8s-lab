@@ -1,10 +1,10 @@
 # 04. Ingress
 
-**Цель:** открыть приложение с твоего Mac по HTTP.
+**Goal:** open the application from your Mac over HTTP.
 
-Путь запроса: `curl` -> порт 8080 -> Traefik -> Ingress -> Service -> Pod.
+Request path: `curl` -> port 8080 -> Traefik -> Ingress -> Service -> Pod.
 
-1. Создай ресурсы.
+1. Create the resources.
 
 ```bash
 kubectl apply -n lessons -f lessons/04-ingress/
@@ -17,7 +17,7 @@ NAME     CLASS     HOSTS              ADDRESS   PORTS   AGE
 whoami   traefik   whoami.localhost             80      1s
 ```
 
-2. Позови приложение с Mac.
+2. Call the application from your Mac.
 
 ```bash
 curl -s http://whoami.localhost:8080
@@ -31,9 +31,9 @@ X-Forwarded-Host: whoami.localhost:8080
 X-Forwarded-Server: traefik-756f894d6-gtrwg
 ```
 
-Заголовки `X-Forwarded-*` добавил Traefik.
+Traefik added the `X-Forwarded-*` headers.
 
-3. Проверь балансировку и чужой host.
+3. Check load balancing and an unknown host.
 
 ```bash
 for i in 1 2 3 4 5 6; do curl -s http://whoami.localhost:8080 | grep Hostname; done
@@ -54,6 +54,6 @@ traefik-756f894d6-gtrwg   1/1     Running   0          4m48s
 traefik-756f894d6-kzsb9   1/1     Running   0          4m48s
 ```
 
-**Вопрос:** почему `other.localhost` дает 404? Кто отвечает этим кодом?
+**Question:** why does `other.localhost` return 404? Who sends that status code?
 
-**Уборка:** `kubectl delete -n lessons -f lessons/04-ingress/`
+**Cleanup:** `kubectl delete -n lessons -f lessons/04-ingress/`

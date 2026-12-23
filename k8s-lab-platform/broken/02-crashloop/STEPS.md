@@ -1,35 +1,35 @@
-# Поломка 02: pod постоянно перезапускается
+# Failure 02: the pod keeps restarting
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/02-crashloop/broken.yaml
 kubectl get pod -n lessons b02-crash
 ```
 
-Симптом (подожди 45 секунд):
+Symptom (wait 45 seconds):
 
 ```text
 NAME        READY   STATUS   RESTARTS      AGE
 b02-crash   0/1     Error    3 (33s ago)   45s
 ```
 
-Через пару минут паузы растут, и ты чаще видишь:
+After a couple of minutes the delays grow, and you more often see:
 
 ```text
 b02-crash   0/1     CrashLoopBackOff   4 (78s ago)   2m55s
 ```
 
-## Подсказки
+## Hints
 
-1. Образ скачался, контейнер стартовал и сам вышел.
-2. Причину пишет само приложение.
-3. Нужны логи прошлого запуска.
+1. The image was pulled, the container started and exited by itself.
+2. The application writes the reason itself.
+3. You need the logs of the previous run.
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl logs -n lessons b02-crash --previous
@@ -44,15 +44,15 @@ ERROR: DB_HOST is not set
       Exit Code:    1
 ```
 
-Иногда `--previous` отвечает `unable to retrieve container logs`. Тогда убери `--previous` или повтори.
+Sometimes `--previous` answers `unable to retrieve container logs`. Then drop `--previous` or run it again.
 
-### Почему
+### Why
 
-Приложению не хватает переменной `DB_HOST`. Оно выходит с кодом 1. Kubernetes перезапускает его снова и снова. `CrashLoopBackOff` это пауза между попытками, а не причина.
+The application needs the `DB_HOST` variable. It exits with code 1. Kubernetes restarts it again and again. `CrashLoopBackOff` is the pause between attempts, not the cause.
 
-### Исправление
+### Fix
 
-`env` у живого pod менять нельзя. Удали pod и создай заново.
+You cannot change `env` on a live pod. Delete the pod and create it again.
 
 ```bash
 kubectl delete -n lessons -f broken/02-crashloop/broken.yaml
@@ -67,14 +67,14 @@ starting loader
 connected to postgres.shop.svc.cluster.local
 ```
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- Task pod в Airflow без connection или переменной окружения.
-- Spark driver падает на старте из-за неверного конфига.
+- An Airflow task pod without a connection or an environment variable.
+- A Spark driver fails at startup because of a wrong config.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/02-crashloop/fixed.yaml --ignore-not-found

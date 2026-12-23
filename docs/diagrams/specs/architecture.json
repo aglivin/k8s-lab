@@ -1,0 +1,345 @@
+{
+  "name": "architecture",
+  "aria": "Platform architecture: an order from the browser to the marts",
+  "width": 1200,
+  "height": 640,
+  "lanes": [
+    {
+      "label": "Shop \u00b7 OLTP",
+      "x": 8,
+      "y": 14,
+      "w": 1184,
+      "h": 154,
+      "color": "az"
+    },
+    {
+      "label": "Streaming",
+      "x": 8,
+      "y": 176,
+      "w": 1184,
+      "h": 110,
+      "color": "rt"
+    },
+    {
+      "label": "Analytics \u00b7 OLAP",
+      "x": 8,
+      "y": 298,
+      "w": 1184,
+      "h": 120,
+      "color": "gold"
+    },
+    {
+      "label": "Orchestration",
+      "x": 8,
+      "y": 430,
+      "w": 580,
+      "h": 96,
+      "color": "orch"
+    },
+    {
+      "label": "Quality",
+      "x": 612,
+      "y": 430,
+      "w": 580,
+      "h": 96,
+      "color": "#34d399"
+    },
+    {
+      "label": "Platform as code",
+      "x": 8,
+      "y": 538,
+      "w": 1184,
+      "h": 92,
+      "color": "tf"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "client",
+      "x": 30,
+      "y": 62,
+      "w": 150,
+      "h": 52,
+      "title": "Browser \u00b7 load test",
+      "subtitle": "load/load.py",
+      "color": "silver",
+      "href": "blob/main/k8s-lab-shop/load/load.py"
+    },
+    {
+      "id": "traefik",
+      "x": 230,
+      "y": 62,
+      "w": 180,
+      "h": 52,
+      "title": "Traefik",
+      "subtitle": "ingress \u00b7 2 replicas",
+      "color": "az",
+      "href": "blob/main/k8s-lab-platform/terraform/02-platform/helm.tf"
+    },
+    {
+      "id": "api",
+      "x": 460,
+      "y": 62,
+      "w": 190,
+      "h": 52,
+      "title": "shop-api",
+      "subtitle": "FastAPI \u00b7 2 to 8 pods",
+      "color": "az",
+      "href": "blob/main/k8s-lab-shop/app/main.py"
+    },
+    {
+      "id": "hpa",
+      "x": 460,
+      "y": 122,
+      "w": 190,
+      "h": 38,
+      "title": "HorizontalPodAutoscaler",
+      "subtitle": "CPU target 60 percent",
+      "color": "orch",
+      "href": "blob/main/k8s-lab-shop/k8s/50-hpa.yaml"
+    },
+    {
+      "id": "pg",
+      "x": 700,
+      "y": 62,
+      "w": 200,
+      "h": 52,
+      "title": "Postgres 18",
+      "subtitle": "orders + outbox",
+      "color": "az",
+      "href": "blob/main/k8s-lab-shop/migrations/001_init.sql"
+    },
+    {
+      "id": "relay",
+      "x": 950,
+      "y": 62,
+      "w": 210,
+      "h": 52,
+      "title": "outbox relay",
+      "subtitle": "at-least-once delivery",
+      "color": "rt",
+      "href": "blob/main/k8s-lab-shop/app/relay.py"
+    },
+    {
+      "id": "kafka",
+      "x": 700,
+      "y": 212,
+      "w": 460,
+      "h": 52,
+      "title": "Kafka \u00b7 shop.orders.v1",
+      "subtitle": "6 partitions \u00b7 key customer_id \u00b7 KRaft",
+      "color": "rt",
+      "href": "blob/main/k8s-lab-platform/kafka/kafka.yaml"
+    },
+    {
+      "id": "reject",
+      "x": 230,
+      "y": 212,
+      "w": 240,
+      "h": 52,
+      "title": "rejected_order_events",
+      "subtitle": "bad messages stay visible",
+      "color": "#f87171",
+      "href": "blob/main/k8s-lab-analytics/clickhouse/sql/01_ingest.sql"
+    },
+    {
+      "id": "raw",
+      "x": 950,
+      "y": 340,
+      "w": 210,
+      "h": 52,
+      "title": "raw_order_events",
+      "subtitle": "ReplacingMergeTree",
+      "color": "bronze",
+      "href": "blob/main/k8s-lab-analytics/clickhouse/sql/01_ingest.sql"
+    },
+    {
+      "id": "stg",
+      "x": 690,
+      "y": 340,
+      "w": 200,
+      "h": 52,
+      "title": "staging",
+      "subtitle": "one row per event_id",
+      "color": "silver",
+      "href": "tree/main/k8s-lab-analytics/dbt/models/staging"
+    },
+    {
+      "id": "fct",
+      "x": 430,
+      "y": 340,
+      "w": 200,
+      "h": 52,
+      "title": "fct_orders \u00b7 items",
+      "subtitle": "revenue only when paid",
+      "color": "gold",
+      "href": "blob/main/k8s-lab-analytics/dbt/models/marts/fct_orders.sql"
+    },
+    {
+      "id": "mart",
+      "x": 150,
+      "y": 340,
+      "w": 220,
+      "h": 52,
+      "title": "daily revenue \u00b7 funnel",
+      "subtitle": "marts for the business",
+      "color": "gold",
+      "href": "blob/main/k8s-lab-analytics/dbt/models/marts/mart_daily_revenue.sql"
+    },
+    {
+      "id": "airflow",
+      "x": 30,
+      "y": 462,
+      "w": 230,
+      "h": 52,
+      "title": "Airflow \u00b7 shop_analytics",
+      "subtitle": "KubernetesExecutor",
+      "color": "orch",
+      "href": "blob/main/k8s-lab-analytics/airflow/dags/shop_analytics.py"
+    },
+    {
+      "id": "pods",
+      "x": 330,
+      "y": 462,
+      "w": 230,
+      "h": 52,
+      "title": "one pod per dbt model",
+      "subtitle": "own memory, retry and log",
+      "color": "orch",
+      "href": "blob/main/k8s-lab-analytics/airflow/dags/shop_analytics.py"
+    },
+    {
+      "id": "recon",
+      "x": 640,
+      "y": 462,
+      "w": 240,
+      "h": 52,
+      "title": "Postgres = ClickHouse",
+      "subtitle": "orders, paid, revenue in cents",
+      "color": "#34d399",
+      "href": "blob/main/scripts/reconcile.sh"
+    },
+    {
+      "id": "tests",
+      "x": 920,
+      "y": 462,
+      "w": 250,
+      "h": 52,
+      "title": "12 dbt tests \u00b7 21 pytest",
+      "subtitle": "duplicates, oversell, contract",
+      "color": "#34d399",
+      "href": "tree/main/k8s-lab-analytics/dbt/tests"
+    },
+    {
+      "id": "tf1",
+      "x": 30,
+      "y": 568,
+      "w": 250,
+      "h": 52,
+      "title": "Terraform 01-cluster",
+      "subtitle": "kind \u00b7 1 control plane, 2 workers",
+      "color": "tf",
+      "href": "blob/main/k8s-lab-platform/terraform/01-cluster/main.tf"
+    },
+    {
+      "id": "tf2",
+      "x": 330,
+      "y": 568,
+      "w": 250,
+      "h": 52,
+      "title": "Terraform 02-platform",
+      "subtitle": "namespaces \u00b7 secrets \u00b7 Helm",
+      "color": "tf",
+      "href": "blob/main/k8s-lab-platform/terraform/02-platform/main.tf"
+    },
+    {
+      "id": "lessons",
+      "x": 630,
+      "y": 568,
+      "w": 250,
+      "h": 52,
+      "title": "8 lessons",
+      "subtitle": "from a pod to autoscaling",
+      "color": "gov",
+      "href": "tree/main/k8s-lab-platform/lessons"
+    },
+    {
+      "id": "broken",
+      "x": 930,
+      "y": 568,
+      "w": 240,
+      "h": 52,
+      "title": "10 broken cases",
+      "subtitle": "each checked by a script",
+      "color": "gov",
+      "href": "tree/main/k8s-lab-platform/broken"
+    }
+  ],
+  "edges": [
+    {
+      "from": "client",
+      "to": "traefik",
+      "kind": "az"
+    },
+    {
+      "from": "traefik",
+      "to": "api",
+      "kind": "az"
+    },
+    {
+      "from": "api",
+      "to": "pg",
+      "kind": "az"
+    },
+    {
+      "from": "pg",
+      "to": "relay",
+      "kind": "rt"
+    },
+    {
+      "from": "relay",
+      "to": "kafka",
+      "kind": "rt"
+    },
+    {
+      "from": "kafka",
+      "to": "raw",
+      "kind": "rt"
+    },
+    {
+      "from": "kafka",
+      "to": "reject",
+      "kind": "rt"
+    },
+    {
+      "from": "raw",
+      "to": "stg",
+      "kind": "default"
+    },
+    {
+      "from": "stg",
+      "to": "fct",
+      "kind": "default"
+    },
+    {
+      "from": "fct",
+      "to": "mart",
+      "kind": "default"
+    },
+    {
+      "from": "airflow",
+      "to": "pods",
+      "kind": "gov"
+    },
+    {
+      "from": "pods",
+      "to": "fct",
+      "kind": "gov"
+    },
+    {
+      "from": "tf1",
+      "to": "tf2",
+      "kind": "tf"
+    }
+  ]
+}

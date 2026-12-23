@@ -1,8 +1,8 @@
 # 02. Deployment
 
-**Цель:** держать нужное число копий и обновлять их без простоя.
+**Goal:** keep the number of replicas you want and update them without downtime.
 
-1. Создай три копии.
+1. Create three replicas.
 
 ```bash
 kubectl apply -n lessons -f lessons/02-deployment/
@@ -22,7 +22,7 @@ pod/whoami-6c865b4b9b-dtt2f   1/1     Running   0          4s
 pod/whoami-6c865b4b9b-v8kx9   1/1     Running   0          4s
 ```
 
-2. Self-healing: удали один pod. Подставь имя из своего вывода.
+2. Self-healing: delete one pod. Use a name from your own output.
 
 ```bash
 kubectl delete -n lessons pod/whoami-6c865b4b9b-7l57s
@@ -36,9 +36,9 @@ whoami-6c865b4b9b-v8kx9   1/1     Running   0          6s
 whoami-6c865b4b9b-vmhz4   1/1     Running   0          2s
 ```
 
-Deployment сразу создал замену.
+The Deployment created a replacement at once.
 
-3. Масштабируй.
+3. Scale.
 
 ```bash
 kubectl scale -n lessons deployment/whoami --replicas=5
@@ -46,9 +46,9 @@ kubectl rollout status -n lessons deployment/whoami
 kubectl get pods -n lessons
 ```
 
-Ты увидишь пять pod в статусе `Running`.
+You will see five pods in `Running` status.
 
-4. Rolling update: поменяй версию образа.
+4. Rolling update: change the image version.
 
 ```bash
 kubectl set image -n lessons deployment/whoami whoami=traefik/whoami:v1.11.0
@@ -68,7 +68,7 @@ REVISION  CHANGE-CAUSE
 2         <none>
 ```
 
-Новый ReplicaSet растет, старый уменьшается.
+The new ReplicaSet grows and the old one shrinks.
 
 5. Rollback.
 
@@ -89,8 +89,8 @@ REVISION  CHANGE-CAUSE
 3         <none>
 ```
 
-`undo` также печатает Warning про `kubectl apply`. Причина: кластер теперь отличается от истории файла. В работе делай rollback через git.
+`undo` also prints a Warning about `kubectl apply`. The reason: the cluster now differs from the history of the file. At work, roll back through git.
 
-**Вопрос:** зачем Kubernetes хранит старый ReplicaSet с нулем копий?
+**Question:** why does Kubernetes keep the old ReplicaSet with zero replicas?
 
-**Уборка:** `kubectl delete -n lessons -f lessons/02-deployment/`
+**Cleanup:** `kubectl delete -n lessons -f lessons/02-deployment/`

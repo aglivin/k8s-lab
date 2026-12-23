@@ -1,0 +1,84 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KUBECONFORM_VERSION: v0.8.0
+  GITLEAKS_VERSION: 8.30.1
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - run: make lint
+      - name: Validate Kubernetes manifests
+        run: |
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C "$RUNNER_TEMP" kubeconform
+          "$RUNNER_TEMP/kubeconform" -strict -summary k8s-lab-platform/kafka k8s-lab-platform/lessons k8s-lab-platform/broken k8s-lab-shop/k8s k8s-lab-analytics/clickhouse/clickhouse.yaml k8s-lab-analytics/clickhouse/init-job.yaml k8s-lab-analytics/clickhouse/ingress.yaml k8s-lab-analytics/dbt/job.yaml k8s-lab-analytics/airflow/storage.yaml k8s-lab-analytics/compare/postgres.yaml
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Scan the full history
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact .
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make test-docs
+      - run: make test-shop
+
+  end-to-end:
+    needs: [lint, secrets, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: Create the cluster and the platform
+        run: make -C k8s-lab-platform up
+      - name: Prove the ten broken cases
+        run: make -C k8s-lab-platform check-broken
+      - name: Deploy the shop
+        run: make -C k8s-lab-shop image deploy
+      - name: Deploy ClickHouse
+        run: make -C k8s-lab-analytics dbt-image clickhouse
+      - name: Create orders under load
+        run: make -C k8s-lab-shop load SECONDS_LOAD=30 RATE=20 | tee load.txt && grep -q '^errors: 0' load.txt
+      - name: Check that bad and duplicate events are handled
+        run: make -C k8s-lab-analytics test-ingest
+      - name: Build the marts
+        run: sleep 10 && make -C k8s-lab-analytics dbt-build
+      - name: Reconcile Postgres and ClickHouse
+        run: make reconcile
+      - name: Show the cluster state
+        if: failure()
+        run: |
+          kubectl --context kind-k8s-lab get pods -A
+          kubectl --context kind-k8s-lab get events -A --sort-by=.lastTimestamp | tail -40

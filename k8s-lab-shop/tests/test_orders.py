@@ -3,7 +3,6 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-
 from app import orders
 
 

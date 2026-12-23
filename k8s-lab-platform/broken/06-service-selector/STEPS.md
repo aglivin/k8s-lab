@@ -1,6 +1,6 @@
-# Поломка 06: pod работают, а Service не отвечает
+# Failure 06: pods run, but the Service does not answer
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/06-service-selector/broken.yaml
@@ -8,7 +8,7 @@ kubectl get pods -n lessons --show-labels
 kubectl exec -n lessons b06-web-client -- wget -qO- -T 3 http://b06-web
 ```
 
-Симптом (подожди 20 секунд):
+Symptom (wait 20 seconds):
 
 ```text
 NAME                       READY   STATUS    RESTARTS   AGE   LABELS
@@ -19,16 +19,16 @@ wget: can't connect to remote host (10.96.73.170): Connection refused
 command terminated with exit code 1
 ```
 
-## Подсказки
+## Hints
 
-1. Pod здоровы. Проблема между Service и pod.
-2. Есть ли у Service endpoints?
-3. Сравни `Selector` и labels.
+1. The pods are healthy. The problem is between the Service and the pods.
+2. Does the Service have endpoints?
+3. Compare `Selector` with the labels.
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl get endpointslices -n lessons
@@ -43,11 +43,11 @@ Selector:                 app=b06-wbe
 Endpoints:
 ```
 
-### Почему
+### Why
 
-В selector опечатка: `b06-wbe`. Ни один pod не подходит. Kubernetes не считает это ошибкой.
+The selector has a typo: `b06-wbe`. No pod matches it. Kubernetes does not treat this as an error.
 
-### Исправление
+### Fix
 
 ```bash
 kubectl apply -n lessons -f broken/06-service-selector/fixed.yaml
@@ -62,14 +62,14 @@ b06-web-q9q6r   IPv4          80      10.244.2.109,10.244.1.69   26s
 Hostname: b06-web-7dd48996b8-n9gn2
 ```
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- dbt или Airflow не подключается к Postgres по имени Service, хотя база работает.
-- После смены labels в Helm chart мониторинг теряет Spark UI.
+- dbt or Airflow cannot connect to Postgres by the Service name, although the database is up.
+- After a label change in a Helm chart, monitoring loses the Spark UI.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/06-service-selector/fixed.yaml --ignore-not-found

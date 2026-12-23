@@ -1,8 +1,8 @@
-# Поломка 05: контейнер не создается
+# Failure 05: the container is not created
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
-Сначала создай Secret. Пароль не хранится в git.
+First create the Secret. The password is not stored in git.
 
 ```bash
 kubectl create secret generic b05-secret -n lessons --from-literal=password=$(openssl rand -hex 8)
@@ -10,23 +10,23 @@ kubectl apply -n lessons -f broken/05-config-error/broken.yaml
 kubectl get pod -n lessons b05-config
 ```
 
-Симптом (подожди 15 секунд):
+Symptom (wait 15 seconds):
 
 ```text
 NAME         READY   STATUS                       RESTARTS   AGE
 b05-config   0/1     CreateContainerConfigError   0          15s
 ```
 
-## Подсказки
+## Hints
 
-1. Образ есть, но настройки контейнера собрать нельзя.
-2. Читай события.
-3. Сравни имя ключа в YAML и в Secret.
+1. The image is there, but the container config cannot be built.
+2. Read the events.
+3. Compare the key name in the YAML and in the Secret.
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl describe pod -n lessons b05-config | tail -5
@@ -42,13 +42,13 @@ Data
 password:  16 bytes
 ```
 
-`describe secret` показывает ключи, но не значения.
+`describe secret` shows the keys, but not the values.
 
-### Почему
+### Why
 
-Pod просит ключ `db-password`. В Secret есть только `password`.
+The pod asks for the `db-password` key. The Secret only has `password`.
 
-### Исправление
+### Fix
 
 ```bash
 kubectl delete -n lessons -f broken/05-config-error/broken.yaml
@@ -60,16 +60,16 @@ kubectl wait -n lessons --for=condition=Ready pod/b05-config --timeout=60s
 pod/b05-config condition met
 ```
 
-Другой путь: добавить ключ `db-password` в Secret.
+Another way: add the `db-password` key to the Secret.
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- Ротация паролей переименовала ключ. Ночной dbt job не стартует.
-- Secret есть в dev, но его забыли создать в prod.
+- A password rotation renamed the key. The nightly dbt job does not start.
+- The Secret exists in dev, but nobody created it in prod.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/05-config-error/fixed.yaml --ignore-not-found
