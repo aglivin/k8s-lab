@@ -8,7 +8,7 @@ KAFKA_GROUPS := $(KUBECTL) -n streaming exec kafka-0 -- /opt/kafka/bin/kafka-con
 MEMORY := 512Mi
 Q := SELECT event_type, count() AS events FROM raw_order_events FINAL GROUP BY event_type
 
-.PHONY: images dbt-image airflow-image deploy clickhouse airflow dbt-build dag-run dag-status password query lag test-ingest compare clean-pods clean
+.PHONY: images dbt-image airflow-image deploy clickhouse airflow dbt-build dag-run dag-status password query lag test-ingest compare compare-clean clean-pods clean
 
 images: dbt-image airflow-image
 
@@ -44,10 +44,10 @@ dbt-build:
 	$(KUBECTL) -n analytics logs job/dbt-build
 
 dag-run:
-	$(SCHEDULER) airflow dags trigger shop_analytics --conf '{"memory": "$(MEMORY)"}' --output yaml
+	$(SCHEDULER) airflow dags trigger shop_analytics --conf '{"memory": "$(MEMORY)"}' --output yaml | grep -E 'dag_id|run_id|state'
 
 dag-status:
-	$(SCHEDULER) airflow dags list-runs shop_analytics --output table
+	$(SCHEDULER) airflow dags list-runs shop_analytics --output table | grep -vE 'alembic|^ *$$'
 
 password:
 	@$(KUBECTL) -n airflow get secret airflow-secrets -o jsonpath='{.data.admin-password}' | base64 -d; echo
@@ -64,6 +64,10 @@ test-ingest:
 
 compare:
 	compare/run.sh
+
+compare-clean:
+	$(KUBECTL) delete -f compare/postgres.yaml --ignore-not-found
+	clickhouse/ch.sh --query "DROP DATABASE IF EXISTS compare SYNC"
 
 clean-pods:
 	$(KUBECTL) -n airflow delete pod -l app=dbt --ignore-not-found
