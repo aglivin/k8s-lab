@@ -3,3 +3,6 @@
 .playwright-mcp/
 docs/docker-settings-backup-*.json
 docs/*-plan.md
+__pycache__/
+.pytest_cache/
+.ruff_cache/
