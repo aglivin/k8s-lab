@@ -1,0 +1,48 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: clickhouse-init
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+      containers:
+        - name: init
+          image: clickhouse/clickhouse-server:26.8.73
+          command: ["bash", "-ec"]
+          args:
+            - |
+              run() { clickhouse-client --host clickhouse --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" "$@"; }
+              run --query "CREATE DATABASE IF NOT EXISTS $CLICKHOUSE_DATABASE"
+              run --database "$CLICKHOUSE_DATABASE" --queries-file /sql/01_ingest.sql
+              run --query "SHOW TABLES FROM $CLICKHOUSE_DATABASE"
+          env:
+            - name: CLICKHOUSE_USER
+              valueFrom:
+                secretKeyRef: {name: clickhouse-credentials, key: username}
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: clickhouse-credentials, key: password}
+            - name: CLICKHOUSE_DATABASE
+              valueFrom:
+                secretKeyRef: {name: clickhouse-credentials, key: database}
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: sql
+              mountPath: /sql
+      volumes:
+        - name: sql
+          configMap:
+            name: clickhouse-sql
