@@ -4,10 +4,10 @@
 
 ```bash
 kubectl config use-context kind-k8s-lab
-cd ~/Desktop/Projects/src/k8s-lab/k8s-lab-platform
+cd k8s-lab-platform
 ```
 
-- Набирай все команды из корня репозитория.
+- Набирай все команды из папки `k8s-lab-platform`.
 - Все учебные ресурсы живут в namespace `lessons`.
 - Иди по порядку. В каждой папке есть `STEPS.md`.
 - Имена pod, IP и возраст у тебя будут другими. Это нормально.
