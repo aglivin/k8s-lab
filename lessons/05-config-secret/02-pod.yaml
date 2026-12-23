@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: config-demo
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: app
+      image: busybox:1.37.0
+      command: ["sleep", "3600"]
+      envFrom:
+        - configMapRef:
+            name: app-config
+      env:
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: password
+      volumeMounts:
+        - name: secret-files
+          mountPath: /etc/secret
+          readOnly: true
+  volumes:
+    - name: secret-files
+      secret:
+        secretName: db-secret
