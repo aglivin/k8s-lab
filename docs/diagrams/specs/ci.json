@@ -68,20 +68,20 @@
     },
     {
       "id": "up",
-      "x": 30,
+      "x": 24,
       "y": 190,
-      "w": 190,
+      "w": 170,
       "h": 52,
-      "title": "make cluster platform",
-      "subtitle": "Terraform from zero",
+      "title": "cluster and platform",
+      "subtitle": "Terraform, Traefik, Kafka",
       "color": "tf",
       "href": "blob/main/k8s-lab-platform/Makefile"
     },
     {
       "id": "br",
-      "x": 260,
+      "x": 218,
       "y": 190,
-      "w": 190,
+      "w": 170,
       "h": 52,
       "title": "10 broken cases",
       "subtitle": "fail, then heal",
@@ -90,9 +90,9 @@
     },
     {
       "id": "sh",
-      "x": 490,
+      "x": 412,
       "y": 190,
-      "w": 190,
+      "w": 170,
       "h": 52,
       "title": "shop under load",
       "subtitle": "zero errors allowed",
@@ -101,9 +101,9 @@
     },
     {
       "id": "an",
-      "x": 720,
+      "x": 800,
       "y": 190,
-      "w": 190,
+      "w": 170,
       "h": 52,
       "title": "dbt build",
       "subtitle": "6 models \u00b7 12 tests",
@@ -112,14 +112,25 @@
     },
     {
       "id": "rc",
-      "x": 950,
+      "x": 994,
       "y": 190,
-      "w": 220,
+      "w": 170,
       "h": 52,
       "title": "reconcile",
       "subtitle": "Postgres = ClickHouse",
       "color": "#34d399",
       "href": "blob/main/scripts/reconcile.sh"
+    },
+    {
+      "id": "in",
+      "x": 606,
+      "y": 190,
+      "w": 170,
+      "h": 52,
+      "title": "ingestion test",
+      "subtitle": "duplicates, bad JSON",
+      "color": "rt",
+      "href": "blob/main/k8s-lab-analytics/clickhouse/tests/ingest_test.sh"
     }
   ],
   "edges": [
@@ -135,6 +146,11 @@
     },
     {
       "from": "sh",
+      "to": "in",
+      "kind": "rt"
+    },
+    {
+      "from": "in",
       "to": "an",
       "kind": "rt"
     },

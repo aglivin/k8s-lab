@@ -1,6 +1,6 @@
 # Architecture
 
-[![Platform architecture](diagrams/architecture.svg)](diagrams/architecture.svg?raw=true)
+[![Platform architecture](diagrams/architecture.svg)](https://aglivin.github.io/k8s-lab/diagrams/architecture.svg)
 
 ## One order, step by step
 
@@ -12,7 +12,7 @@
 
 ## When a part fails
 
-[![Order flow and failures](diagrams/order-flow.svg)](diagrams/order-flow.svg?raw=true)
+[![Order flow and failures](diagrams/order-flow.svg)](https://aglivin.github.io/k8s-lab/diagrams/order-flow.svg)
 
 | Failure | What happens | Proof |
 |---|---|---|
@@ -24,7 +24,7 @@
 
 ## Kubernetes
 
-[![Namespaces and workloads](diagrams/cluster.svg)](diagrams/cluster.svg?raw=true)
+[![Namespaces and workloads](diagrams/cluster.svg)](https://aglivin.github.io/k8s-lab/diagrams/cluster.svg)
 
 | Namespace | Workloads | Created by |
 |---|---|---|

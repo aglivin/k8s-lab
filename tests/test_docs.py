@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import re
 import subprocess
@@ -25,16 +26,35 @@ MARKDOWN = [
 def local_target(link: str, source: Path) -> Path | None:
     if link.startswith(PAGES_URL):
         return ROOT / "docs" / (link.removeprefix(PAGES_URL).split("#")[0] or "index.html")
+    if match := re.match(re.escape(REPO_URL) + r"(?:blob|tree)/main/([^#?]+)", link):
+        return ROOT / match[1]
     if link.startswith(("http://", "https://", "mailto:", "#")):
         return None
     return source.parent / re.split(r"[#?]", link)[0]
 
 
+def missing(links: list[str], source: Path) -> list[str]:
+    targets = [local_target(link, source) for link in links]
+    return [str(target) for target in targets if target and not target.exists()]
+
+
 @pytest.mark.parametrize("path", MARKDOWN, ids=lambda path: str(path.relative_to(ROOT)))
 def test_markdown_links_exist(path):
     text = re.sub(r"```.*?```", "", path.read_text(), flags=re.S)
-    targets = [local_target(link, path) for link in re.findall(r"\]\(([^)\s]+)\)", text)]
-    assert [str(target) for target in targets if target and not target.exists()] == []
+    assert missing(re.findall(r"\]\(([^)\s]+)\)", text), path) == []
+
+
+def test_runbook_page_links_exist():
+    page = ROOT / "docs/index.html"
+    links = re.findall(r'(?:href|src)="([^"]+)"', page.read_text())
+    assert len(links) > 5
+    assert missing(links, page) == []
+
+
+def test_link_check_finds_a_broken_link():
+    page = ROOT / "README.md"
+    broken = ["nope.md", REPO_URL + "blob/main/nope.md", PAGES_URL + "nope.svg"]
+    assert len(missing(broken, page)) == 3
 
 
 @pytest.mark.parametrize("path", SPECS, ids=lambda path: path.stem)
@@ -57,11 +77,14 @@ def test_diagram_edges_connect_known_boxes(path):
     assert {end for edge in spec["edges"] for end in (edge["from"], edge["to"])} <= ids
 
 
-def test_diagrams_are_built_from_the_specs():
-    before = {path.stem: (ROOT / f"docs/diagrams/{path.stem}.svg").read_text() for path in SPECS}
-    subprocess.run(["python3", "docs/diagrams/build.py"], cwd=ROOT, check=True, capture_output=True)
-    after = {path.stem: (ROOT / f"docs/diagrams/{path.stem}.svg").read_text() for path in SPECS}
-    assert before == after
+@pytest.mark.parametrize("path", SPECS, ids=lambda path: path.stem)
+def test_svg_matches_its_spec(path):
+    module_spec = importlib.util.spec_from_file_location("build", ROOT / "docs/diagrams/build.py")
+    build = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(build)
+    style = json.loads((ROOT / "docs/diagrams/style.json").read_text())
+    expected = build.build(json.loads(path.read_text()), style)
+    assert (ROOT / f"docs/diagrams/{path.stem}.svg").read_text() == expected
 
 
 @pytest.mark.parametrize("path", SPECS, ids=lambda path: path.stem)

@@ -33,6 +33,7 @@ expect() {
 endpoints() { k get endpointslices -l "kubernetes.io/service-name=$1" -o 'jsonpath={range .items[*].endpoints[?(@.conditions.ready==true)]}{.addresses[0]}{"\n"}{end}'; }
 endpoint_count() { echo "count=$(endpoints "$1" | grep -c .)"; }
 events() { k get events --field-selector "involvedObject.name=$1" -o 'jsonpath={range .items[*]}{.reason}: {.message}{"\n"}{end}'; }
+crash_logs() { k logs "$1" --previous 2>&1; k logs "$1" 2>&1; }
 http_from() { k exec "$1" -- wget -qO- -T 3 "http://$2" 2>&1; }
 
 case_01-image-pull() {
@@ -46,7 +47,7 @@ case_02-crashloop() {
   apply "$1" broken
   expect 'BackOff: Back-off restarting failed container' events b02-crash || return 1
   expect '^1$' field pod b02-crash '{.status.containerStatuses[0].lastState.terminated.exitCode}' || return 1
-  expect 'DB_HOST is not set' k logs b02-crash --previous || return 1
+  expect 'DB_HOST is not set' crash_logs b02-crash || return 1
   recreate "$1" && ready b02-crash && expect 'connected to' k logs b02-crash
 }
 

@@ -70,7 +70,7 @@
       "w": 170,
       "h": 52,
       "title": "Kafka",
-      "subtitle": "order by customer",
+      "subtitle": "key customer_id",
       "color": "rt",
       "href": "blob/main/k8s-lab-platform/kafka/topics.yaml"
     },

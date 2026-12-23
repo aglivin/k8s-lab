@@ -11,7 +11,7 @@ This is a lab on one machine. The table shows what is missing and what productio
 | Local Terraform state | Two people cannot work together | Remote state with locking |
 | No metrics dashboard and no alerts | Nobody notices a slow consumer | Prometheus, Grafana, an alert on consumer lag |
 | Kafka traffic is not encrypted or authenticated | Any pod can read the topic | SASL, ACLs and TLS |
-| Schema is checked by a test, not at run time | A new producer can send a wrong event. It lands in the rejected table | A schema registry with compatibility rules |
+| Schema is checked by a test, not at run time | Broken JSON, a missing `order_id` and an unknown type are rejected. Another missing field gets a default value, for example 0 cents | A schema registry with compatibility rules |
 | Images are loaded into kind by hand | No history of what runs | A registry, signed images, GitOps |
 | Airflow is not part of the CI run | A broken DAG is found only on a local cluster | A DAG import test and a nightly run |
 | Load is tested from the same machine | Latency is lower than over a real network | A load generator outside the cluster |

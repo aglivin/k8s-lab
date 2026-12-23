@@ -204,7 +204,7 @@
       "w": 230,
       "h": 52,
       "title": "one pod per dbt model",
-      "subtitle": "own memory, retry and log",
+      "subtitle": "own retry, own log",
       "color": "orch",
       "href": "blob/main/k8s-lab-analytics/airflow/dags/shop_analytics.py"
     },

@@ -10,19 +10,19 @@
 ![dbt](https://img.shields.io/badge/dbt-ClickHouse-FF694B?logo=dbt&logoColor=white)
 ![Airflow](https://img.shields.io/badge/Airflow-3.2%20%2B%20Cosmos-017CEE?logo=apacheairflow&logoColor=white)
 
-A complete data platform on a local Kubernetes cluster: a shop that scales under load, order events in Kafka, analytics in ClickHouse, and Airflow that runs every dbt model in its own pod. One command builds it. CI builds it again on a fresh cluster and checks that revenue in ClickHouse equals revenue in Postgres to the cent. All data is synthetic.
+A complete data platform on a local Kubernetes cluster: a shop that scales under load, order events in Kafka, analytics in ClickHouse, and Airflow that runs every dbt model in its own pod. One command builds it. On every change, CI builds everything except Airflow on a fresh cluster and checks that revenue in ClickHouse equals revenue in Postgres to the cent. All data is synthetic.
 
 ## Architecture
 
-[![Platform architecture: shop, streaming, analytics, orchestration, quality and platform as code](docs/diagrams/architecture.svg)](docs/diagrams/architecture.svg?raw=true)
+[![Platform architecture: shop, streaming, analytics, orchestration, quality and platform as code](docs/diagrams/architecture.svg)](https://aglivin.github.io/k8s-lab/diagrams/architecture.svg)
 
 The dots show the direction of the data. Click the diagram to open it full size, then click a box to open its code.
 
 | View | What it shows |
 |---|---|
-| [One order](docs/diagrams/order-flow.svg?raw=true) | The path of an order and five failures that must not lose or double it |
-| [Kubernetes](docs/diagrams/cluster.svg?raw=true) | Namespaces, workloads and the shared contract |
-| [CI](docs/diagrams/ci.svg?raw=true) | Static checks, tests and the end-to-end run |
+| [One order](https://aglivin.github.io/k8s-lab/diagrams/order-flow.svg) | The path of an order and five failures that must not lose or double it |
+| [Kubernetes](https://aglivin.github.io/k8s-lab/diagrams/cluster.svg) | Namespaces, workloads and the shared contract |
+| [CI](https://aglivin.github.io/k8s-lab/diagrams/ci.svg) | Static checks, tests and the end-to-end run |
 
 Details: [architecture](docs/architecture.md) · [design decisions](docs/decisions.md) · [testing](docs/testing.md) · [runbook](docs/runbook.md) · [limits](docs/limits.md)
 
@@ -35,8 +35,8 @@ Details: [architecture](docs/architecture.md) · [design decisions](docs/decisio
 | Kafka delivers an event twice | `ReplacingMergeTree`, `FINAL`, a dbt test on revenue | [`01_ingest.sql`](k8s-lab-analytics/clickhouse/sql/01_ingest.sql) |
 | One bad message must not stop the stream | Rejected table with the reason | [`01_ingest.sql`](k8s-lab-analytics/clickhouse/sql/01_ingest.sql) |
 | Traffic grows | HPA from 2 to 8 pods, probes, rolling update, disruption budget | [`k8s/`](k8s-lab-shop/k8s) |
-| dbt models need different resources | `KubernetesExecutor` and Cosmos, one pod per model | [`shop_analytics.py`](k8s-lab-analytics/airflow/dags/shop_analytics.py) |
-| The platform must be repeatable | Terraform for cluster, namespaces, secrets and Helm releases | [`terraform/`](k8s-lab-platform/terraform) |
+| One failed dbt model must not hide the others | `KubernetesExecutor` and Cosmos: each model runs, retries and logs in its own pod | [`shop_analytics.py`](k8s-lab-analytics/airflow/dags/shop_analytics.py) |
+| The platform must be repeatable | Terraform for the cluster, namespaces, shared secrets, Traefik and metrics-server | [`terraform/`](k8s-lab-platform/terraform) |
 | Containers should have few rights | Non-root user, read-only file system, no capabilities | [`30-api.yaml`](k8s-lab-shop/k8s/30-api.yaml) |
 
 ## Results

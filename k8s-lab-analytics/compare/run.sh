@@ -54,4 +54,4 @@ load
 
 echo
 echo "size on disk: postgres $(echo "SELECT pg_size_pretty(pg_total_relation_size('orders_5m'))" | pg), clickhouse $(ch --query "SELECT formatReadableSize(sum(bytes_on_disk)) FROM system.parts WHERE active AND database = 'compare'")"
-echo "same answer: postgres $(cat 04_two_keys.sql | pg | tr '|' '\t' | md5), clickhouse $(ch --query "$(sed 's/orders_5m/compare.orders_5m/' 04_two_keys.sql)" | md5)"
+echo "same answer: postgres $(cat 04_two_keys.sql | pg | tr '|' '\t' | cksum), clickhouse $(ch --query "$(sed 's/orders_5m/compare.orders_5m/' 04_two_keys.sql)" | cksum)"
