@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: b10-reader
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: b10-lister
+spec:
+  serviceAccountName: b10-reader
+  restartPolicy: Never
+  containers:
+    - name: app
+      image: registry.k8s.io/kubectl:v1.37.0
+      args: ["get", "pods", "-n", "lessons"]

@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: b10-reader
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: b10-lister
+spec:
+  serviceAccountName: b10-reader
+  restartPolicy: Never
+  containers:
+    - name: app
+      image: registry.k8s.io/kubectl:v1.37.0
+      args: ["get", "pods", "-n", "lessons"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: b10-pod-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: b10-pod-reader
+subjects:
+  - kind: ServiceAccount
+    name: b10-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: b10-pod-reader

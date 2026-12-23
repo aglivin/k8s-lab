@@ -1,6 +1,6 @@
 KUBECTL := kubectl --context kind-k8s-lab
 
-.PHONY: up cluster platform kafka status down
+.PHONY: up cluster platform kafka status down lesson-clean check-broken
 
 up: cluster platform kafka
 
@@ -26,3 +26,11 @@ status:
 down:
 	terraform -chdir=terraform/02-platform destroy -input=false -auto-approve
 	terraform -chdir=terraform/01-cluster destroy -input=false -auto-approve
+
+lesson-clean:
+	$(KUBECTL) -n lessons delete deploy,sts,job,cronjob,pod,svc,ingress,hpa,pvc,role,rolebinding,secret --all --ignore-not-found
+	$(KUBECTL) -n lessons delete configmap --field-selector metadata.name!=kube-root-ca.crt
+	$(KUBECTL) -n lessons delete serviceaccount --field-selector metadata.name!=default
+
+check-broken:
+	./scripts/check_broken.sh
