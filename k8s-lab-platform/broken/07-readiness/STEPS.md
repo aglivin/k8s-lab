@@ -1,6 +1,6 @@
-# Поломка 07: Running, но 0/1
+# Failure 07: Running, but 0/1
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/07-readiness/broken.yaml
@@ -8,7 +8,7 @@ kubectl get pods -n lessons
 kubectl exec -n lessons b07-web-client -- wget -qO- -T 3 http://b07-web
 ```
 
-Симптом (подожди 30 секунд):
+Symptom (wait 30 seconds):
 
 ```text
 NAME                       READY   STATUS    RESTARTS   AGE
@@ -19,18 +19,18 @@ wget: can't connect to remote host (10.96.74.124): Connection refused
 command terminated with exit code 1
 ```
 
-## Подсказки
+## Hints
 
-1. Процесс жив, перезапусков нет.
-2. `0/1` значит: pod не готов принимать трафик.
-3. Найди, какой порт проверяет probe.
+1. The process is alive and there are no restarts.
+2. `0/1` means the pod is not ready to receive traffic.
+3. Find which port the probe checks.
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
-Имя pod возьми из своего вывода.
+Take the pod name from your own output.
 
 ```bash
 kubectl describe pod -n lessons b07-web-667f75f5db-lv7bf | tail -5
@@ -46,13 +46,13 @@ Warning  Unhealthy  kubelet  Readiness probe failed: Get "http://10.244.2.111:80
       Ready:    false
 ```
 
-`get endpointslices` показывает IP даже для неготовых pod. Смотри поле `Ready`.
+`get endpointslices` shows IPs even for pods that are not ready. Look at the `Ready` field.
 
-### Почему
+### Why
 
-Приложение слушает порт 80. Probe стучится в 8080. Service не шлет трафик в неготовые pod.
+The application listens on port 80. The probe calls port 8080. The Service sends no traffic to pods that are not ready.
 
-### Исправление
+### Fix
 
 ```bash
 kubectl apply -n lessons -f broken/07-readiness/fixed.yaml
@@ -68,14 +68,14 @@ b07-web-5fb89b5c98-pbkk8   1/1     Running   0          3s
 Hostname: b07-web-5fb89b5c98-kn7fz
 ```
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- API над данными ждет прогрева кэша или связи с базой.
-- При неверной probe rolling update зависает. Старые pod продолжают работать.
+- A data API waits for a cache warm-up or a database connection.
+- With a wrong probe, a rolling update gets stuck. The old pods keep working.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/07-readiness/fixed.yaml --ignore-not-found

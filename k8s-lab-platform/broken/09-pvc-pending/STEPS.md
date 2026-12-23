@@ -1,13 +1,13 @@
-# Поломка 09: диск не выдается
+# Failure 09: no disk is provisioned
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/09-pvc-pending/broken.yaml
 kubectl get pod,pvc -n lessons
 ```
 
-Симптом:
+Symptom:
 
 ```text
 NAME          READY   STATUS    RESTARTS   AGE
@@ -17,16 +17,16 @@ NAME                             STATUS    VOLUME   CAPACITY   ACCESS MODES   ST
 persistentvolumeclaim/b09-data   Pending                                      fast-ssd
 ```
 
-## Подсказки
+## Hints
 
-1. Pod ждет кого-то другого. Кого?
-2. Читай события PVC, а не только pod.
-3. Какие StorageClass есть в кластере?
+1. The pod is waiting for something else. What?
+2. Read the PVC events, not only the pod events.
+3. Which StorageClasses does the cluster have?
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl describe pod -n lessons b09-app | tail -4
@@ -41,13 +41,13 @@ NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE
 standard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer
 ```
 
-### Почему
+### Why
 
-StorageClass `fast-ssd` не существует. Диск некому создать.
+The `fast-ssd` StorageClass does not exist. Nothing can create the disk.
 
-### Исправление
+### Fix
 
-`storageClassName` у PVC менять нельзя. Удали и создай заново.
+You cannot change `storageClassName` on a PVC. Delete it and create it again.
 
 ```bash
 kubectl delete -n lessons -f broken/09-pvc-pending/broken.yaml
@@ -62,13 +62,13 @@ NAME       STATUS   VOLUME                                     CAPACITY   ACCESS
 b09-data   Bound    pvc-7a177f3c-86b4-42be-840d-63b1d31cf587   100Mi      RWO            standard
 ```
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- Helm chart из AWS (`gp3`) ставят в Azure или локально. Kafka и Postgres не стартуют.
+- You install a Helm chart made for AWS (`gp3`) on Azure or locally. Kafka and Postgres do not start.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/09-pvc-pending/fixed.yaml --ignore-not-found

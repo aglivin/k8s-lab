@@ -1,29 +1,29 @@
-# Postgres руками: что такое OLTP
+# Postgres by hand: what OLTP is
 
-OLTP база обслуживает много коротких операций: один заказ, одна оплата. OLAP (Databricks, ClickHouse) считает итоги по миллионам строк.
+An OLTP database serves many short operations: one order, one payment. OLAP (Databricks, ClickHouse) computes totals over millions of rows.
 
-Все упражнения идут в отдельной базе `lab`. Данные магазина они не трогают.
+All exercises run in a separate database, `lab`. They do not touch the shop data.
 
-## 0. Подготовка
+## 0. Setup
 
 ```bash
 alias k="kubectl --context kind-k8s-lab -n shop"
 k exec postgres-0 -- psql -U shop -d shop -c "CREATE DATABASE lab"
 ```
 
-Открой два терминала. Назови их A и B. В каждом запусти:
+Open two terminals. Call them A and B. In each one, run:
 
 ```bash
 kubectl --context kind-k8s-lab -n shop exec -it postgres-0 -- psql -U shop -d lab
 ```
 
-Ты увидишь приглашение `lab=#`. Выход: `\q`.
+You see the `lab=#` prompt. To exit: `\q`.
 
-## 1. Transaction и rollback
+## 1. Transaction and rollback
 
-Transaction значит: либо всё, либо ничего. Переводим 500 от Anna к Ben. У Anna только 100.
+A transaction means all or nothing. Transfer 500 from Anna to Ben. Anna has only 100.
 
-Терминал A:
+Terminal A:
 
 ```sql
 CREATE TABLE account (id int PRIMARY KEY, owner text, balance int CHECK (balance >= 0));
@@ -36,7 +36,7 @@ ROLLBACK;
 SELECT * FROM account ORDER BY id;
 ```
 
-Ожидаемый вывод:
+Expected output:
 
 ```
 UPDATE 1
@@ -50,18 +50,18 @@ ROLLBACK
   2 | Ben   |     100
 ```
 
-Ben не получил 500, хотя первый `UPDATE` прошёл. Это atomicity. `CHECK` защищает данные внутри самой базы.
+Ben did not get the 500, although the first `UPDATE` succeeded. This is atomicity. `CHECK` protects the data inside the database itself.
 
-## 2. Row lock: две сессии
+## 2. Row lock: two sessions
 
-| Шаг | Терминал | Команда | Что видишь |
+| Step | Terminal | Command | What you see |
 |---|---|---|---|
 | 1 | A | `BEGIN;` | `BEGIN` |
 | 2 | A | `UPDATE account SET balance = balance - 10 WHERE id = 1;` | `UPDATE 1` |
 | 3 | B | `SELECT balance FROM account WHERE id = 1;` | `100` |
-| 4 | B | `UPDATE account SET balance = balance - 20 WHERE id = 1;` | ничего, B ждёт |
-| 5 | A | запрос ниже | `wait_event_type = Lock` |
-| 6 | A | `COMMIT;` | в B сразу появляется `UPDATE 1` |
+| 4 | B | `UPDATE account SET balance = balance - 20 WHERE id = 1;` | nothing, B waits |
+| 5 | A | the query below | `wait_event_type = Lock` |
+| 6 | A | `COMMIT;` | `UPDATE 1` appears in B at once |
 | 7 | B | `SELECT balance FROM account WHERE id = 1;` | `70` |
 
 ```sql
@@ -75,60 +75,60 @@ SELECT pid, wait_event_type, state, left(query, 50) AS query FROM pg_stat_activi
  1305 | Lock            | active | UPDATE account SET balance = balance - 20 WHERE id
 ```
 
-Выводы:
+Takeaways:
 
-- Читатель не ждёт писателя. B видел старое значение `100`.
-- Писатель ждёт писателя. Lock стоит на одной строке, не на таблице.
+- A reader does not wait for a writer. B saw the old value `100`.
+- A writer waits for a writer. The lock is on one row, not on the table.
 
-## 3. Oversell без lock
+## 3. Oversell without a lock
 
-Остался один билет. Два покупателя одновременно проверяют stock. Приложение само считает новое значение `1 - 1`.
+One ticket is left. Two buyers check the stock at the same time. The application computes the new value `1 - 1` itself.
 
-Терминал A: создай таблицу.
+Terminal A: create the table.
 
 ```sql
 CREATE TABLE ticket (id int PRIMARY KEY, stock int, sold int);
 INSERT INTO ticket VALUES (1, 1, 0);
 ```
 
-| Шаг | Терминал | Команда | Что видишь |
+| Step | Terminal | Command | What you see |
 |---|---|---|---|
-| 1 | A и B | `BEGIN;` | `BEGIN` |
-| 2 | A и B | `SELECT stock FROM ticket WHERE id = 1;` | оба видят `1` |
+| 1 | A and B | `BEGIN;` | `BEGIN` |
+| 2 | A and B | `SELECT stock FROM ticket WHERE id = 1;` | both see `1` |
 | 3 | A | `UPDATE ticket SET stock = 1 - 1, sold = sold + 1 WHERE id = 1;` | `UPDATE 1` |
-| 4 | B | та же команда | B ждёт |
-| 5 | A | `COMMIT;` | в B появляется `UPDATE 1` |
+| 4 | B | the same command | B waits |
+| 5 | A | `COMMIT;` | `UPDATE 1` appears in B |
 | 6 | B | `COMMIT;` | `COMMIT` |
 | 7 | A | `SELECT * FROM ticket;` | `stock = 0, sold = 2` |
 
-Один билет продан двум людям. Lock был, но слишком поздно: B уже прочитал старое число.
+One ticket was sold to two people. There was a lock, but it came too late: B had already read the old number.
 
-## 4. То же самое с FOR UPDATE
+## 4. The same with FOR UPDATE
 
-Терминал A:
+Terminal A:
 
 ```sql
 UPDATE ticket SET stock = 1, sold = 0;
 ```
 
-| Шаг | Терминал | Команда | Что видишь |
+| Step | Terminal | Command | What you see |
 |---|---|---|---|
 | 1 | A | `BEGIN;` | `BEGIN` |
 | 2 | A | `SELECT stock FROM ticket WHERE id = 1 FOR UPDATE;` | `1` |
 | 3 | B | `BEGIN;` | `BEGIN` |
-| 4 | B | `SELECT stock FROM ticket WHERE id = 1 FOR UPDATE;` | B ждёт уже на чтении |
+| 4 | B | `SELECT stock FROM ticket WHERE id = 1 FOR UPDATE;` | B waits already at the read |
 | 5 | A | `UPDATE ticket SET stock = stock - 1, sold = sold + 1 WHERE id = 1;` | `UPDATE 1` |
-| 6 | A | `COMMIT;` | в B появляется `0` |
-| 7 | B | `ROLLBACK;` | билетов нет, заказ отменён |
+| 6 | A | `COMMIT;` | `0` appears in B |
+| 7 | B | `ROLLBACK;` | no tickets left, the order is cancelled |
 | 8 | A | `SELECT * FROM ticket;` | `stock = 0, sold = 1` |
 
-Именно так работает `app/orders.py`. Открой функцию `create_order` и найди `FOR UPDATE`.
+This is how `app/orders.py` works. Open the `create_order` function and find `FOR UPDATE`.
 
 ## 5. Deadlock
 
-Две транзакции берут те же строки в разном порядке.
+Two transactions take the same rows in a different order.
 
-| Шаг | Терминал | Команда |
+| Step | Terminal | Command |
 |---|---|---|
 | 1 | A | `BEGIN;` |
 | 2 | A | `UPDATE account SET balance = balance - 1 WHERE id = 1;` |
@@ -137,7 +137,7 @@ UPDATE ticket SET stock = 1, sold = 0;
 | 5 | A | `UPDATE account SET balance = balance + 1 WHERE id = 2;` |
 | 6 | B | `UPDATE account SET balance = balance + 1 WHERE id = 1;` |
 
-Примерно через секунду Postgres убивает одну транзакцию:
+After about a second, Postgres kills one transaction:
 
 ```
 ERROR:  deadlock detected
@@ -145,13 +145,13 @@ DETAIL:  Process 1304 waits for ShareLock on transaction 10376; blocked by proce
 Process 1305 waits for ShareLock on transaction 10375; blocked by process 1304.
 ```
 
-Сделай `COMMIT;` в обоих терминалах. У проигравшего терминала ответ будет `ROLLBACK`.
+Run `COMMIT;` in both terminals. The losing terminal answers `ROLLBACK`.
 
-Защита: всегда блокируй строки в одном порядке. Наше приложение делает `ORDER BY id FOR UPDATE`.
+Protection: always lock rows in the same order. Our application does `ORDER BY id FOR UPDATE`.
 
-## 6. Index и EXPLAIN ANALYZE
+## 6. Index and EXPLAIN ANALYZE
 
-Терминал A. Создаём 2 миллиона строк, это несколько секунд.
+Terminal A. Create 2 million rows. This takes a few seconds.
 
 ```sql
 CREATE TABLE sales (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, customer_id int, category text, amount_cents int, created_at timestamptz);
@@ -173,7 +173,7 @@ EXPLAIN ANALYZE SELECT * FROM sales WHERE customer_id = 4242;
  Execution Time: 28.209 ms
 ```
 
-`Seq Scan` читает всю таблицу ради 14 строк. Три процесса читают 15 268 страниц по 8 KB.
+`Seq Scan` reads the whole table to find 14 rows. Three processes read 15,268 pages of 8 KB.
 
 ```sql
 CREATE INDEX sales_customer_idx ON sales (customer_id);
@@ -187,13 +187,13 @@ EXPLAIN ANALYZE SELECT * FROM sales WHERE customer_id = 4242;
  Execution Time: 0.572 ms
 ```
 
-Стало в 50 раз быстрее: 17 страниц вместо 15 268. Цена: index занимает 15 MB и замедляет каждый `INSERT`.
+The query is now 50 times faster: 17 pages instead of 15,268. The cost: the index takes 15 MB and slows down every `INSERT`.
 
 ```sql
 SELECT pg_size_pretty(pg_table_size('sales')), pg_size_pretty(pg_relation_size('sales_customer_idx'));
 ```
 
-## 7. Почему аналитика здесь плохая идея
+## 7. Why analytics is a bad idea here
 
 ```sql
 EXPLAIN (ANALYZE, BUFFERS)
@@ -207,18 +207,18 @@ SELECT category, date_trunc('month', created_at) AS month, sum(amount_cents) FRO
  Execution Time: 1410.141 ms
 ```
 
-Почему это плохо:
+Why this is bad:
 
-- Postgres хранит строки целиком. Нужны 3 колонки, а читаются все.
-- Index тут не помогает: нужны все строки.
-- Запрос занимает CPU и память, которые нужны заказам.
-- Заказ длится миллисекунды, этот запрос идёт 1,4 секунды.
+- Postgres stores whole rows. You need 3 columns, but it reads all of them.
+- An index does not help here: the query needs all rows.
+- The query uses CPU and memory that the orders need.
+- An order takes milliseconds, this query takes 1.4 seconds.
 
-Поэтому события уходят через Kafka в ClickHouse. Там колонки и аналитика.
+That is why events go through Kafka to ClickHouse. It has columnar storage for analytics.
 
-## 8. MVCC и VACUUM
+## 8. MVCC and VACUUM
 
-`UPDATE` в Postgres не меняет строку. Он пишет новую версию. Старая остаётся.
+`UPDATE` in Postgres does not change a row. It writes a new version. The old one stays.
 
 ```sql
 SELECT ctid, xmin, xmax, * FROM account ORDER BY id;
@@ -233,9 +233,9 @@ SELECT ctid, xmin, xmax, * FROM account ORDER BY id;
  (0,9) | 10382 |    0 |  1 | Anna  |      72
 ```
 
-`ctid` это адрес строки. Он изменился: это новая версия. `xmin` это номер транзакции, которая её создала.
+`ctid` is the address of the row. It changed: this is a new version. `xmin` is the number of the transaction that created it.
 
-Теперь на большой таблице. Отключаем autovacuum, чтобы увидеть мусор.
+Now on the big table. Turn off autovacuum to see the dead rows.
 
 ```sql
 ALTER TABLE sales SET (autovacuum_enabled = false);
@@ -269,13 +269,13 @@ tuples: 2000000 removed, 2000000 remain
  119 MB
 ```
 
-- `VACUUM` освобождает место внутри файла для новых строк. Файл не уменьшается.
-- `VACUUM FULL` переписывает таблицу и уменьшает файл. Он блокирует таблицу полностью.
-- В production работает autovacuum. В Delta Lake похожую роль играют `OPTIMIZE` и `VACUUM`.
+- `VACUUM` frees space inside the file for new rows. The file does not shrink.
+- `VACUUM FULL` rewrites the table and shrinks the file. It locks the table completely.
+- In production, autovacuum does this. In Delta Lake, `OPTIMIZE` and `VACUUM` play a similar role.
 
-## 9. Уборка
+## 9. Cleanup
 
-Выйди из обоих терминалов (`\q`). Потом:
+Exit both terminals (`\q`). Then:
 
 ```bash
 k exec postgres-0 -- psql -U shop -d shop -c "DROP DATABASE lab"

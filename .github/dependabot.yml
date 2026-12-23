@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}
+    groups: {actions: {patterns: ["*"]}}
+  - package-ecosystem: uv
+    directory: /k8s-lab-shop
+    schedule: {interval: monthly}
+    groups: {shop: {patterns: ["*"]}}
+  - package-ecosystem: terraform
+    directories: ["/k8s-lab-platform/terraform/*"]
+    schedule: {interval: monthly}
+    groups: {terraform: {patterns: ["*"]}}

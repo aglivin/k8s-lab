@@ -1,8 +1,8 @@
 # 01. Pod
 
-**Цель:** запустить один контейнер и научиться его смотреть.
+**Goal:** run one container and learn how to inspect it.
 
-1. Создай pod.
+1. Create a pod.
 
 ```bash
 kubectl apply -n lessons -f lessons/01-pod/
@@ -17,13 +17,13 @@ NAME    READY   STATUS    RESTARTS   AGE   IP           NODE
 hello   1/1     Running   0          5s    10.244.2.5   k8s-lab-worker2
 ```
 
-2. Открой сайт внутри pod. Первая команда занимает терминал.
+2. Open the site inside the pod. The first command keeps the terminal busy.
 
 ```bash
 kubectl port-forward -n lessons pod/hello 8081:80
 ```
 
-Во втором терминале:
+In a second terminal:
 
 ```bash
 curl -s http://localhost:8081 | grep title
@@ -33,9 +33,9 @@ curl -s http://localhost:8081 | grep title
 <title>Welcome to nginx!</title>
 ```
 
-Останови `port-forward` клавишами Ctrl+C.
+Stop `port-forward` with Ctrl+C.
 
-3. Посмотри логи, события и зайди в контейнер.
+3. Look at the logs and events, and run a command in the container.
 
 ```bash
 kubectl logs -n lessons hello | tail -3
@@ -54,7 +54,7 @@ Events:
 hello
 ```
 
-4. Удали pod и проверь, вернется ли он.
+4. Delete the pod and check whether it comes back.
 
 ```bash
 kubectl delete -n lessons -f lessons/01-pod/
@@ -66,6 +66,6 @@ pod "hello" deleted from lessons namespace
 No resources found in lessons namespace.
 ```
 
-**Вопрос:** почему pod не вернулся? Что должно его возвращать?
+**Question:** why did the pod not come back? What should bring it back?
 
-**Уборка:** `kubectl delete -n lessons -f lessons/01-pod/ --ignore-not-found`
+**Cleanup:** `kubectl delete -n lessons -f lessons/01-pod/ --ignore-not-found`

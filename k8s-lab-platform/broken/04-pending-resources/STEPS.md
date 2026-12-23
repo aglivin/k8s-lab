@@ -1,29 +1,29 @@
-# Поломка 04: pod вечно Pending
+# Failure 04: the pod stays Pending forever
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
 ```bash
 kubectl apply -n lessons -f broken/04-pending-resources/broken.yaml
 kubectl get pod -n lessons b04-big
 ```
 
-Симптом:
+Symptom:
 
 ```text
 NAME      READY   STATUS    RESTARTS   AGE
 b04-big   0/1     Pending   0          10s
 ```
 
-## Подсказки
+## Hints
 
-1. `Pending` значит: pod еще не получил node.
-2. Решает планировщик. Читай его события.
-3. Сравни `requests` с `Allocatable` у node.
+1. `Pending` means the pod has no node yet.
+2. The scheduler decides. Read its events.
+3. Compare `requests` with `Allocatable` on the node.
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl describe pod -n lessons b04-big | tail -4
@@ -37,13 +37,13 @@ Allocatable:
   memory:             20449584Ki
 ```
 
-### Почему
+### Why
 
-Pod просит 64 CPU и 100Gi. Такой node нет. Третья node это control-plane: ее `taint` не пускает обычные pod.
+The pod asks for 64 CPUs and 100Gi. No node is that large. The third node is the control plane: its `taint` keeps regular pods off it.
 
-Планировщик смотрит на `requests`, а не на реальную загрузку.
+The scheduler looks at `requests`, not at the actual load.
 
-### Исправление
+### Fix
 
 ```bash
 kubectl delete -n lessons -f broken/04-pending-resources/broken.yaml
@@ -55,14 +55,14 @@ kubectl wait -n lessons --for=condition=Ready pod/b04-big --timeout=60s
 pod/b04-big condition met
 ```
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- Spark job просит 50 executor по 16 GB. Часть executor висит в `Pending`.
-- Сто pod от Airflow одновременно: кластер ждет свободного места или autoscaler.
+- A Spark job asks for 50 executors with 16 GB each. Some executors stay `Pending`.
+- Airflow starts a hundred pods at once: they wait for free capacity or for the autoscaler.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/04-pending-resources/fixed.yaml --ignore-not-found

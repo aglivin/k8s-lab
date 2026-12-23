@@ -1,31 +1,31 @@
-# Поломка 10: Forbidden
+# Failure 10: Forbidden
 
-## Задание: найди причину сам
+## Task: find the cause yourself
 
-Pod запускает `kubectl get pods` от имени своего ServiceAccount.
+The pod runs `kubectl get pods` as its own ServiceAccount.
 
 ```bash
 kubectl apply -n lessons -f broken/10-rbac/broken.yaml
 kubectl get pod -n lessons b10-lister
 ```
 
-Симптом (подожди 15 секунд):
+Symptom (wait 15 seconds):
 
 ```text
 NAME         READY   STATUS   RESTARTS   AGE
 b10-lister   0/1     Error    0          15s
 ```
 
-## Подсказки
+## Hints
 
-1. Контейнер отработал и вышел с ошибкой. Читай логи.
-2. Кто делает запрос к API?
-3. Что ему разрешено?
+1. The container ran and exited with an error. Read the logs.
+2. Who sends the request to the API?
+3. What is it allowed to do?
 
 <details>
-<summary>Ответ</summary>
+<summary>Answer</summary>
 
-### Как диагностировать
+### How to diagnose
 
 ```bash
 kubectl logs -n lessons b10-lister
@@ -37,13 +37,13 @@ Error from server (Forbidden): pods is forbidden: User "system:serviceaccount:le
 no
 ```
 
-### Почему
+### Why
 
-ServiceAccount без прав не может ничего. Права дают `Role` (что можно) и `RoleBinding` (кому).
+A ServiceAccount without permissions can do nothing. You grant permissions with a `Role` (what is allowed) and a `RoleBinding` (to whom).
 
-### Исправление
+### Fix
 
-Pod уже завершен, поэтому удали и создай заново.
+The pod has already finished, so delete it and create it again.
 
 ```bash
 kubectl delete -n lessons -f broken/10-rbac/broken.yaml
@@ -61,16 +61,16 @@ b10-lister   1/1     Running   0          0s
 yes
 ```
 
-Перед `logs` подожди, пока STATUS станет `Completed`.
+Before you run `logs`, wait until STATUS is `Completed`.
 
-### Где встретит data engineer
+### Where a data engineer meets this
 
-- Airflow с KubernetesExecutor не может создать pod задачи: нет `create pods`.
-- Spark driver не может запустить executor. Ошибка `403 Forbidden`.
+- Airflow with KubernetesExecutor cannot create a task pod: `create pods` is missing.
+- A Spark driver cannot start executors. The error is `403 Forbidden`.
 
 </details>
 
-## Уборка
+## Cleanup
 
 ```bash
 kubectl delete -n lessons -f broken/10-rbac/fixed.yaml --ignore-not-found

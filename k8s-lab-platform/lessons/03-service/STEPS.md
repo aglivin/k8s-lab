@@ -1,8 +1,8 @@
 # 03. Service
 
-**Цель:** дать многим pod один постоянный адрес.
+**Goal:** give many pods one stable address.
 
-1. Создай Deployment, Service и pod-клиент.
+1. Create a Deployment, a Service and a client pod.
 
 ```bash
 kubectl apply -n lessons -f lessons/03-service/
@@ -19,9 +19,9 @@ NAME                                          ADDRESSTYPE   PORTS   ENDPOINTS   
 endpointslice.discovery.k8s.io/whoami-jwc2q   IPv4          80      10.244.1.12,10.244.2.15,10.244.2.16   3s
 ```
 
-`ENDPOINTS` это IP твоих pod.
+`ENDPOINTS` are the IPs of your pods.
 
-2. Позови Service по имени.
+2. Call the Service by name.
 
 ```bash
 kubectl exec -n lessons client -- wget -qO- http://whoami
@@ -35,7 +35,7 @@ GET / HTTP/1.1
 Host: whoami
 ```
 
-3. Позови девять раз.
+3. Call it nine times.
 
 ```bash
 kubectl exec -n lessons client -- sh -c 'for i in 1 2 3 4 5 6 7 8 9; do wget -qO- http://whoami | grep Hostname; done'
@@ -53,9 +53,9 @@ Hostname: whoami-6c865b4b9b-5vc8v
 Hostname: whoami-6c865b4b9b-cv84c
 ```
 
-Service выбирает pod случайно, а не строго по кругу.
+The Service picks a pod at random, not in strict round-robin order.
 
-4. Посмотри DNS.
+4. Look at DNS.
 
 ```bash
 kubectl exec -n lessons client -- nslookup whoami.lessons.svc.cluster.local
@@ -66,6 +66,6 @@ Name:	whoami.lessons.svc.cluster.local
 Address: 10.96.56.173
 ```
 
-**Вопрос:** какое полное DNS имя у Postgres из namespace `shop`, если Service называется `postgres`?
+**Question:** what is the full DNS name of Postgres in the `shop` namespace if its Service is called `postgres`?
 
-**Уборка:** `kubectl delete -n lessons -f lessons/03-service/`
+**Cleanup:** `kubectl delete -n lessons -f lessons/03-service/`

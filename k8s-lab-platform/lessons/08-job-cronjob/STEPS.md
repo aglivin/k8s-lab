@@ -1,8 +1,8 @@
-# 08. Job и CronJob
+# 08. Job and CronJob
 
-**Цель:** запускать задачи, которые должны закончиться, как batch job.
+**Goal:** run tasks that must finish, such as a batch job.
 
-1. Создай Job и CronJob.
+1. Create a Job and a CronJob.
 
 ```bash
 kubectl apply -n lessons -f lessons/08-job-cronjob/
@@ -20,7 +20,7 @@ NAME                    READY   STATUS      RESTARTS   AGE
 pod/sum-numbers-jfjqx   0/1     Completed   0          3s
 ```
 
-2. Подожди одну минуту.
+2. Wait one minute.
 
 ```bash
 kubectl get cronjob,jobs,pods -n lessons
@@ -34,9 +34,9 @@ job.batch/sum-numbers     Complete   1/1           3s         73s
 job.batch/tick-29967007   Complete   1/1           3s         51s
 ```
 
-CronJob создает Job, Job создает pod.
+The CronJob creates a Job, and the Job creates a pod.
 
-3. Запусти CronJob вручную, как "Run now".
+3. Start the CronJob by hand, like "Run now".
 
 ```bash
 kubectl create job -n lessons manual-run --from=cronjob/tick
@@ -50,9 +50,9 @@ job.batch/manual-run condition met
 Wed Dec 23 10:07:52 UTC 2026
 ```
 
-**Вопрос:** что делает `concurrencyPolicy: Forbid`, если прошлый запуск еще идет?
+**Question:** what does `concurrencyPolicy: Forbid` do if the previous run is still going?
 
-**Уборка:**
+**Cleanup:**
 
 ```bash
 kubectl delete -n lessons -f lessons/08-job-cronjob/

@@ -1,27 +1,27 @@
-# Уроки Kubernetes
+# Kubernetes lessons
 
-Перед первым уроком выполни один раз:
+Run this once before the first lesson:
 
 ```bash
 kubectl config use-context kind-k8s-lab
 cd k8s-lab-platform
 ```
 
-- Набирай все команды из папки `k8s-lab-platform`.
-- Все учебные ресурсы живут в namespace `lessons`.
-- Иди по порядку. В каждой папке есть `STEPS.md`.
-- Имена pod, IP и возраст у тебя будут другими. Это нормально.
-- Убрать все учебное: `make lesson-clean`.
+- Type all commands from the `k8s-lab-platform` folder.
+- All lesson resources live in the `lessons` namespace.
+- Go in order. Each folder has a `STEPS.md`.
+- Your pod names, IPs and ages will differ. This is normal.
+- Remove all lesson resources: `make lesson-clean`.
 
-| Урок | Одна новая идея |
+| Lesson | One new idea |
 |---|---|
-| 01-pod | Pod: минимальная единица запуска |
-| 02-deployment | Копии, self-healing, rolling update, rollback |
-| 03-service | Один адрес для многих pod |
-| 04-ingress | Вход в кластер по HTTP |
-| 05-config-secret | Настройки и пароли отдельно от образа |
-| 06-storage | Данные переживают pod |
-| 07-resources-hpa | Лимиты и автомасштабирование |
-| 08-job-cronjob | Задачи, которые заканчиваются |
+| 01-pod | Pod: the smallest unit you can run |
+| 02-deployment | Replicas, self-healing, rolling update, rollback |
+| 03-service | One address for many pods |
+| 04-ingress | HTTP entry into the cluster |
+| 05-config-secret | Settings and passwords kept outside the image |
+| 06-storage | Data outlives the pod |
+| 07-resources-hpa | Limits and autoscaling |
+| 08-job-cronjob | Tasks that finish |
 
-Потом переходи к `broken/`: там десять поломок.
+Then move on to `broken/`: it has ten failures to fix.

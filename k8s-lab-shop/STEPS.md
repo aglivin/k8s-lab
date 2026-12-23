@@ -1,14 +1,14 @@
-# Shop в Kubernetes: шаги руками
+# Shop on Kubernetes: hands-on steps
 
-Все команды запускай из папки `k8s-lab-shop`. Сначала сделай alias:
+Run all commands from the `k8s-lab-shop` folder. First, create an alias:
 
 ```bash
 alias k="kubectl --context kind-k8s-lab -n shop"
 ```
 
-Имена pod у тебя будут другие. Числа тоже немного другие.
+Your pod names will differ. Some numbers will differ a little too.
 
-## Как это устроено
+## How it works
 
 ```
 browser -> Traefik (Ingress) -> Service shop-api -> pods shop-api (2..8) -> Postgres
@@ -16,12 +16,12 @@ browser -> Traefik (Ingress) -> Service shop-api -> pods shop-api (2..8) -> Post
                                                        outbox -> relay -> Kafka shop.orders.v1
 ```
 
-- `Deployment` держит нужное число одинаковых pod.
-- `StatefulSet` даёт Postgres постоянное имя и свой диск (`PVC`).
-- `Service` даёт один адрес для многих pod.
-- `Ingress` пускает HTTP снаружи по имени `shop.localhost`.
-- `HPA` добавляет и убирает pod по CPU.
-- Outbox: событие сохраняется в той же транзакции, что и заказ. `relay` отправляет его позже.
+- A `Deployment` keeps the required number of identical pods.
+- A `StatefulSet` gives Postgres a stable name and its own disk (`PVC`).
+- A `Service` gives one address to many pods.
+- An `Ingress` lets HTTP in from outside under the name `shop.localhost`.
+- The `HPA` adds and removes pods based on CPU.
+- Outbox: the app saves the event in the same transaction as the order. `relay` sends it later.
 
 ## 1. Build
 
@@ -30,13 +30,13 @@ make test
 make image
 ```
 
-`make test` поднимает временный Postgres в Docker и удаляет его.
+`make test` starts a temporary Postgres in Docker and removes it afterwards.
 
 ```
 21 passed
 ```
 
-`make image` собирает `shop-api:0.1.0` и копирует его в nodes кластера.
+`make image` builds `shop-api:0.1.0` and copies it to the cluster nodes.
 
 ## 2. Deploy
 
@@ -54,7 +54,7 @@ shop-api-98d58f74-856lj     1/1     Running     0          k8s-lab-worker
 shop-api-98d58f74-wf9bt     1/1     Running     0          k8s-lab-worker2
 ```
 
-`migrate` это Job: создал таблицы и закончил. Два pod `shop-api` стоят на разных nodes.
+`migrate` is a Job: it created the tables and finished. The two `shop-api` pods run on different nodes.
 
 ```bash
 k get svc,ingress,hpa,pdb
@@ -66,11 +66,11 @@ NAME             ADDRESSTYPE   PORTS   ENDPOINTS
 shop-api-sxbs2   IPv4          8000    10.244.1.25,10.244.2.41
 ```
 
-Это список pod, на которые Service отправляет запросы.
+This is the list of pods that the Service sends requests to.
 
-## 3. Открой страницу
+## 3. Open the page
 
-Открой http://shop.localhost:8080. Нажми `Order` у любого товара.
+Open http://shop.localhost:8080. Click `Order` on any product.
 
 ```
 Order 1 created by pod shop-api-98d58f74-856lj
@@ -78,7 +78,7 @@ Order 1 created by pod shop-api-98d58f74-856lj
 
 ## 4. Balancing
 
-Обнови страницу несколько раз. Имя pod вверху меняется. Или так:
+Refresh the page a few times. The pod name at the top changes. Or do this:
 
 ```bash
 for i in 1 2 3 4 5 6; do curl -s http://shop.localhost:8080/whoami; echo; done
@@ -91,11 +91,11 @@ for i in 1 2 3 4 5 6; do curl -s http://shop.localhost:8080/whoami; echo; done
 {"pod":"shop-api-98d58f74-wf9bt"}
 ```
 
-Порядок не строго по очереди: Traefik имеет две копии, каждая считает сама.
+The order is not strict round-robin: Traefik has two replicas, and each one counts on its own.
 
-## 5. Scale руками
+## 5. Scale by hand
 
-HPA управляет числом pod. Сначала убери его, иначе он вернёт своё число.
+The HPA controls the number of pods. Delete it first, or it restores its own number.
 
 ```bash
 k delete hpa shop-api
@@ -110,28 +110,28 @@ shop-api-78fc7df99f-bnc27   1/1     Running   0          4s
 shop-api-78fc7df99f-wcpjb   1/1     Running   0          11m
 ```
 
-Новый pod готов за несколько секунд. Верни всё назад:
+A new pod is ready in a few seconds. Restore the previous state:
 
 ```bash
 k scale deployment shop-api --replicas=2
 k apply -f k8s/50-hpa.yaml
 ```
 
-## 6. Нагрузка и HPA
+## 6. Load and HPA
 
-Подожди минуту после apply. Терминал A:
+Wait a minute after the apply. Terminal A:
 
 ```bash
 k get hpa shop-api -w
 ```
 
-Терминал B:
+Terminal B:
 
 ```bash
 make load SECONDS_LOAD=90 RATE=120
 ```
 
-В терминале A:
+In terminal A:
 
 ```
 shop-api   Deployment/shop-api   cpu: 175%/60%   2     8     2
@@ -140,11 +140,11 @@ shop-api   Deployment/shop-api   cpu: 2%/60%     2     8     3
 shop-api   Deployment/shop-api   cpu: 2%/60%     2     8     2
 ```
 
-HPA смотрит на CPU относительно `requests` (100m). 175% значит примерно 175m на pod.
+The HPA measures CPU relative to `requests` (100m). 175% means about 175m per pod.
 
-С `RATE=120` я видел рост с 2 до 8 pods. С `RATE=40` рост меньше: до 3 или до 6.
+With `RATE=120` I saw growth from 2 to 8 pods. With `RATE=40` the growth is smaller: up to 3 or up to 6.
 
-Отчёт нагрузки (пример за 60 секунд с `RATE=40`):
+Load report (an example for 60 seconds with `RATE=40`):
 
 ```
 60 s: 2400 orders created, 1914 paid
@@ -159,46 +159,46 @@ latency p50 56 ms, p95 1479 ms
 errors: 0
 ```
 
-- Два старых pod получили больше: новые появились примерно через минуту.
-- p95 высокий, пока два pod перегружены. Scaling не мгновенный.
-- Без новой нагрузки HPA убирает pod примерно через минуту.
+- The two old pods got more requests: the new ones appeared after about a minute.
+- p95 is high while two pods are overloaded. Scaling is not instant.
+- Without new load, the HPA removes pods after about a minute.
 
 ```bash
 k describe hpa shop-api
 ```
 
-Внизу есть events: `New size: 6`, потом `New size: 2`.
+At the bottom you see events: `New size: 6`, then `New size: 2`.
 
-## 7. Удали pod под нагрузкой
+## 7. Delete a pod under load
 
-Терминал A:
+Terminal A:
 
 ```bash
 make load
 ```
 
-Терминал B, пока идёт нагрузка:
+Terminal B, while the load is running:
 
 ```bash
 k get pods -l app=shop-api
-k delete pod <имя одного pod>
+k delete pod <name of one pod>
 k get pods -l app=shop-api -w
 ```
 
-Отчёт (два удаления за 40 секунд):
+Report (two deletions in 40 seconds):
 
 ```
 40 s: 1000 orders created, 809 paid
 errors: 0
 ```
 
-Почему ноль ошибок:
+Why there are zero errors:
 
-- `Deployment` сразу создаёт замену.
-- `preStop` ждёт 8 секунд, пока Traefik уберёт pod из списка.
-- Потом приложение заканчивает начатые запросы и выходит.
+- The `Deployment` creates a replacement immediately.
+- `preStop` waits 8 seconds while Traefik removes the pod from its list.
+- Then the app finishes the requests in progress and exits.
 
-## 8. Удали Postgres
+## 8. Delete Postgres
 
 ```bash
 k exec postgres-0 -- psql -U shop -d shop -c "SELECT count(*) FROM orders"
@@ -214,13 +214,13 @@ pod/postgres-0 condition met
  4700
 ```
 
-Pod новый, данные старые: они лежат на `PVC`. Пока Postgres нет, запросы ждут или получают ошибку. Это одна база без реплики.
+The pod is new, the data is the same: it lives on the `PVC`. While Postgres is down, requests wait or get an error. This is a single database without a replica.
 
 ```bash
 k get pvc
 ```
 
-## 9. События в Kafka
+## 9. Events in Kafka
 
 ```bash
 make events
@@ -232,11 +232,11 @@ make events
 Processed a total of 5 messages
 ```
 
-Первое число это key (`customer_id`). События одного клиента попадают в одну partition.
+The first number is the key (`customer_id`). Events of one customer go to the same partition.
 
-## 10. Kafka не отвечает
+## 10. Kafka does not respond
 
-Саму Kafka не трогаем: она общая. Даём `relay` неправильный адрес.
+Do not touch Kafka itself: it is shared. Give `relay` a wrong address instead.
 
 ```bash
 k set env deployment/relay KAFKA_BOOTSTRAP_SERVERS=wrong-kafka:9092
@@ -249,7 +249,7 @@ errors: 0
  540
 ```
 
-Заказы принимаются, события ждут в `outbox`. Теперь почини:
+The shop still accepts orders, and the events wait in `outbox`. Now fix it:
 
 ```bash
 k apply -f k8s/40-relay.yaml
@@ -262,11 +262,11 @@ sent 200 events
 sent 140 events
 ```
 
-Число ожидающих событий снова `0`.
+The number of pending events is `0` again.
 
-## 11. Дубликаты
+## 11. Duplicates
 
-`relay` работает at-least-once: событие может прийти дважды. Сделай это специально:
+`relay` works at-least-once: an event can arrive twice. Make this happen on purpose:
 
 ```bash
 k exec postgres-0 -- psql -U shop -d shop -c "UPDATE outbox SET sent_at = NULL WHERE id IN (SELECT id FROM outbox ORDER BY id DESC LIMIT 3)"
@@ -277,11 +277,11 @@ k logs deploy/relay --tail=1
 sent 3 events
 ```
 
-В Kafka теперь 3 копии с тем же `event_id`. Consumer обязан убирать дубликаты по `event_id`.
+Kafka now holds 3 copies with the same `event_id`. The consumer must remove duplicates by `event_id`.
 
-## 12. Rolling update и rollback
+## 12. Rolling update and rollback
 
-Выкатываем версию, которой не существует.
+Roll out a version that does not exist.
 
 ```bash
 k set image deployment/shop-api api=shop-api:0.2.0
@@ -296,7 +296,7 @@ shop-api-78fc7df99f-wcpjb   1/1     Running            0          11m
 {"pod":"shop-api-78fc7df99f-wcpjb"}
 ```
 
-Сайт работает: `maxUnavailable: 0` не убирает старые pod, пока новые не готовы. Откат:
+The site works: `maxUnavailable: 0` keeps the old pods until the new ones are ready. Roll back:
 
 ```bash
 k rollout undo deployment/shop-api
@@ -308,10 +308,10 @@ deployment.apps/shop-api rolled back
 deployment "shop-api" successfully rolled out
 ```
 
-`kubectl` покажет Warning про `apply`. После упражнения выполни `k apply -f k8s/30-api.yaml`.
+`kubectl` shows a Warning about `apply`. After the exercise, run `k apply -f k8s/30-api.yaml`.
 
-## Дальше
+## Next
 
-- База руками: `oltp-lab/STEPS.md`.
-- `make psql` открывает базу магазина.
-- `make clean` удаляет shop и все данные. Kafka и её события остаются.
+- The database by hand: `oltp-lab/STEPS.md`.
+- `make psql` opens the shop database.
+- `make clean` deletes the shop and all its data. Kafka and its events stay.
