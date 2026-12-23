@@ -128,7 +128,7 @@ k get hpa shop-api -w
 Терминал B:
 
 ```bash
-make load SECONDS_LOAD=90
+make load SECONDS_LOAD=90 RATE=120
 ```
 
 В терминале A:
@@ -142,7 +142,9 @@ shop-api   Deployment/shop-api   cpu: 2%/60%     2     8     2
 
 HPA смотрит на CPU относительно `requests` (100m). 175% значит примерно 175m на pod.
 
-Отчёт нагрузки (пример за 60 секунд):
+С `RATE=120` я видел рост с 2 до 8 pods. С `RATE=40` рост меньше: до 3 или до 6.
+
+Отчёт нагрузки (пример за 60 секунд с `RATE=40`):
 
 ```
 60 s: 2400 orders created, 1914 paid
