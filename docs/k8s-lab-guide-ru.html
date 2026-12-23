@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K8s Lab: методичка</title>
+<style>
+:root{color-scheme:light dark;--bg:#f7f7f4;--card:#fff;--ink:#1d2430;--mute:#5d6675;--line:#dcdfe4;--a:#1f5fbf;--ok:#1b7f4b;--bad:#b3372f;--code:#eef1f5;--soft:#e8effa}
+@media(prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--ink:#e6e9ee;--mute:#a0a9b8;--line:#343a45;--a:#82b1ff;--ok:#6fd19c;--bad:#ff9a90;--code:#272c35;--soft:#222d40}}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;display:grid;grid-template-columns:250px minmax(0,1fr)}
+nav{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 16px;border-right:1px solid var(--line)}
+nav a{display:block;padding:6px 8px;color:var(--ink);text-decoration:none;border-radius:6px}nav a:hover{background:var(--soft)}nav a.done::after{content:" ✓";color:var(--ok)}
+main{max-width:900px;padding:32px 28px 120px}h1{font-size:32px;line-height:1.2;margin:0 0 8px}h2{font-size:24px;margin:0 0 12px}h3{font-size:18px;margin:24px 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;margin:24px 0}
+table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}th{color:var(--mute);font-weight:600}
+.wrap{overflow-x:auto}code{background:var(--code);padding:1px 5px;border-radius:4px;font:14px/1.5 ui-monospace,Menlo,monospace}
+pre{position:relative;background:var(--code);border-radius:8px;padding:14px 16px;overflow-x:auto}pre code{padding:0;background:none}
+button{font:inherit;color:inherit;cursor:pointer}pre button{position:absolute;top:6px;right:6px;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:13px;padding:2px 8px}
+.q{border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:20px}.q b{display:block;margin-bottom:8px}.q>button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;background:none;border:1px solid var(--line);border-radius:8px}
+.q>button:hover{border-color:var(--a)}.q .r{color:var(--ok);border-color:var(--ok)!important}.q .w{color:var(--bad);border-color:var(--bad)!important}.why{display:block;color:var(--ink);font-size:15px;margin-top:4px}
+label.fin{display:block;margin-top:18px;color:var(--mute)}.mute{color:var(--mute)}svg text{font:14px system-ui;fill:var(--ink)}
+@media(max-width:800px){body{display:block}nav{position:static;height:auto;border:0}main{padding:16px}section{padding:16px}}
+</style></head><body>
+<nav id="nav"></nav><main>
+<h1>K8s Lab: методичка</h1><p class="mute">Открой терминал в папке репо. Читай блок, набирай команды, отвечай на вопрос. Отметка «сделано» сохраняется в браузере.</p>
+
+<section id="map"><h2>Карта</h2>
+<svg viewBox="0 0 860 250" role="img" aria-label="Путь заказа от браузера до витрин">
+<defs><marker id="m" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="var(--mute)"/></marker></defs>
+<g fill="none" stroke="var(--mute)" marker-end="url(#m)"><path d="M100 60H138"/><path d="M250 60H288"/><path d="M400 60H438"/><path d="M550 60H588"/><path d="M700 60H738"/><path d="M795 90V158"/><path d="M738 185H588"/></g>
+<g fill="var(--soft)" stroke="var(--a)"><rect x="10" y="32" width="90" height="56" rx="8"/><rect x="140" y="32" width="110" height="56" rx="8"/><rect x="290" y="32" width="110" height="56" rx="8"/><rect x="440" y="32" width="110" height="56" rx="8"/><rect x="590" y="32" width="110" height="56" rx="8"/><rect x="740" y="32" width="110" height="56" rx="8"/><rect x="740" y="160" width="110" height="56" rx="8"/><rect x="440" y="160" width="146" height="56" rx="8"/></g>
+<g text-anchor="middle"><text x="55" y="65">Браузер</text><text x="195" y="57">Traefik</text><text x="195" y="76">балансер</text><text x="345" y="57">shop-api</text><text x="345" y="76">2–8 pods</text><text x="495" y="57">Postgres</text><text x="495" y="76">OLTP</text><text x="645" y="57">relay</text><text x="645" y="76">outbox</text><text x="795" y="65">Kafka</text><text x="795" y="185">ClickHouse</text><text x="795" y="204">OLAP</text><text x="513" y="185">Airflow + dbt</text><text x="513" y="204">pod на модель</text></g>
+</svg>
+<table><tr><th>Репо</th><th>Владеет</th><th>Даёт другим</th></tr>
+<tr><td><code>k8s-lab-platform</code></td><td>кластер, Terraform, балансер, Kafka, уроки</td><td>DNS имена, секреты, topic</td></tr>
+<tr><td><code>k8s-lab-shop</code></td><td>приложение и Postgres</td><td>события заказов</td></tr>
+<tr><td><code>k8s-lab-analytics</code></td><td>ClickHouse, dbt, Airflow</td><td>витрины</td></tr></table>
+<p>Репо не вызывают код друг друга. Их связывает контракт: адрес, имя секрета, схема события.</p>
+<pre><code>kubectl config use-context kind-k8s-lab
+cd "$(git rev-parse --show-toplevel)"/k8s-lab-platform
+make status</code></pre></section>
+
+<section id="k8s"><h2>1. Kubernetes: основы</h2>
+<p><b>Главная идея.</b> Ты описываешь желаемое состояние в YAML. Kubernetes всё время сравнивает его с реальным и исправляет разницу.</p>
+<div class="wrap"><table><tr><th>Объект</th><th>Зачем</th><th>Похоже в Databricks</th></tr>
+<tr><td>Node</td><td>машина</td><td>VM кластера</td></tr><tr><td>Pod</td><td>запущенный контейнер</td><td>driver или executor</td></tr>
+<tr><td>Deployment</td><td>держит N одинаковых pods</td><td>кластер с фиксированным числом workers</td></tr><tr><td>Service</td><td>постоянный адрес для pods</td><td>адрес SQL Warehouse</td></tr>
+<tr><td>Ingress</td><td>вход по HTTP снаружи</td><td>URL workspace</td></tr><tr><td>StatefulSet + PVC</td><td>pod со своим диском</td><td>прямого аналога нет</td></tr>
+<tr><td>Job, CronJob</td><td>задача с концом</td><td>Lakeflow Job</td></tr><tr><td>HPA</td><td>меняет число pods по нагрузке</td><td>autoscaling</td></tr>
+<tr><td>Namespace, RBAC</td><td>границы и права команд</td><td>catalog, schema, GRANT</td></tr></table></div>
+<h3>Руками</h3><p>Восемь уроков по порядку. В каждой папке есть <code>STEPS.md</code>.</p>
+<pre><code>open -a PyCharm lessons/README.md
+kubectl apply -n lessons -f lessons/01-pod/
+kubectl get pods -n lessons -w</code></pre>
+<div class="q" data-q="Ты удалил pod из Deployment с тремя копиями. Что будет?" data-o="Останется две копии|0|Так было бы с отдельными pods без Deployment.;Появится новый pod с другим именем|1|Deployment хочет три копии и создаёт замену. Имя и IP новые, поэтому клиенты ходят через Service.;Вернётся тот же pod|0|Pod не оживает. То же имя сохраняет только StatefulSet, но и там это новый pod."></div></section>
+
+<section id="tf"><h2>2. Terraform</h2>
+<p>Terraform создаёт инфраструктуру из кода. Он сравнивает код, state и реальность.</p>
+<table><tr><th>Команда</th><th>Что делает</th></tr><tr><td><code>init</code></td><td>скачивает providers</td></tr><tr><td><code>plan</code></td><td>показывает разницу, ничего не меняет</td></tr><tr><td><code>apply</code></td><td>устраняет разницу</td></tr><tr><td><code>destroy</code></td><td>удаляет всё своё</td></tr></table>
+<p><b>Terraform или kubectl?</b> Terraform ставит основу: кластер, namespaces, секреты, Helm charts. Приложения меняются чаще, поэтому их ставит команда приложения.</p>
+<pre><code>open -a PyCharm terraform/STEPS.md
+cd terraform/00-basics && terraform init && terraform plan</code></pre>
+<div class="q" data-q="В plan для базы данных стоит «must be replaced». Что делаешь?" data-o="Запускаю apply|0|Terraform удалит базу и создаст пустую.;Останавливаюсь и ищу «forces replacement»|1|Эта строка называет поле, из-за которого нужна замена. Часто хватает вернуть его или включить prevent_destroy.;Удаляю state|0|Terraform забудет базу и попробует создать вторую."></div></section>
+
+<section id="broken"><h2>3. Поломки</h2>
+<p><b>Алгоритм, всегда один:</b> статус → события → логи → ресурсы.</p>
+<pre><code>kubectl get pods -n lessons
+kubectl describe pod -n lessons ИМЯ
+kubectl logs -n lessons ИМЯ --previous
+kubectl get events -n lessons --sort-by=.lastTimestamp</code></pre>
+<div class="wrap"><table><tr><th>Что видишь</th><th>Причина</th><th>Где смотреть</th></tr>
+<tr><td><code>ImagePullBackOff</code></td><td>неверный tag или нет доступа к registry</td><td>describe</td></tr><tr><td><code>Error</code>, потом <code>CrashLoopBackOff</code></td><td>программа сама падает</td><td>logs --previous</td></tr>
+<tr><td><code>OOMKilled</code>, код 137</td><td>память выше limit</td><td>describe, Last State</td></tr><tr><td><code>Pending</code></td><td>нет места на nodes или нет диска</td><td>describe, Events</td></tr>
+<tr><td><code>CreateContainerConfigError</code></td><td>нет Secret или ключа</td><td>describe</td></tr><tr><td>Running, но <code>0/1</code></td><td>не проходит readiness probe</td><td>describe</td></tr>
+<tr><td>Service не отвечает</td><td>selector не совпал с labels</td><td>get endpointslices</td></tr><tr><td>Рестарты каждые секунды</td><td>liveness probe слишком строгая</td><td>describe, Events</td></tr>
+<tr><td><code>Forbidden</code></td><td>у ServiceAccount нет роли</td><td>logs, auth can-i</td></tr></table></div>
+<h3>Руками</h3><pre><code>kubectl apply -n lessons -f broken/03-oomkilled/broken.yaml
+kubectl get pods -n lessons -w
+make lesson-clean</code></pre><p>Сначала найди причину сам. Потом открой <code>STEPS.md</code> в папке поломки.</p>
+<div class="q" data-q="Pod dbt-модели упал с кодом 137. Логи обрываются без ошибки. Что проверить первым?" data-o="SQL модели|0|Ошибка SQL попала бы в логи, код был бы 1 или 2.;Last State в describe|1|Там будет OOMKilled. Ядро убивает процесс сразу, поэтому он не успевает написать в лог.;Сеть до базы|0|Сетевая ошибка видна в логах как timeout."></div></section>
+
+<section id="net"><h2>4. Балансер и Kafka</h2>
+<p><b>Два уровня балансировки.</b> Traefik принимает HTTP снаружи и выбирает pod. Service делает то же внутри кластера.</p>
+<p><b>Kafka</b> это журнал событий. Producer пишет в конец, каждый consumer читает в своём темпе.</p>
+<table><tr><th>Слово</th><th>Смысл</th></tr><tr><td>topic</td><td>журнал, у нас <code>shop.orders.v1</code></td></tr><tr><td>partition</td><td>часть журнала; порядок есть только внутри неё</td></tr><tr><td>key</td><td>выбирает partition; у нас <code>customer_id</code></td></tr><tr><td>consumer group</td><td>делит partitions между consumers</td></tr><tr><td>lag</td><td>сколько событий ещё не прочитано</td></tr></table>
+<p><b>Зачем Kafka, если есть Postgres?</b> Магазин не ждёт аналитику. ClickHouse может лежать час, заказы идут дальше.</p>
+<pre><code>cd "$(git rev-parse --show-toplevel)"/k8s-lab-shop && make events
+cd ../k8s-lab-analytics && make lag</code></pre>
+<div class="q" data-q="В topic 6 partitions. Ты запустил 10 consumers в одной группе. Сколько работает?" data-o="10|0|Одну partition читает только один consumer группы.;6|1|Остальные 4 ждут. Число partitions это потолок параллельности.;1|0|Так было бы с одной partition."></div></section>
+
+<section id="oltp"><h2>5. OLTP: Postgres</h2>
+<p>База приложения делает много маленьких транзакций. Главное здесь: целостность и быстрый доступ к одной строке.</p>
+<table><tr><th></th><th>OLTP: Postgres</th><th>OLAP: ClickHouse, Databricks</th></tr><tr><td>Запрос</td><td>заказ №42</td><td>выручка за год</td></tr><tr><td>Хранит</td><td>по строкам</td><td>по колонкам</td></tr><tr><td>Пишет</td><td>по одной строке</td><td>пачками</td></tr><tr><td>Ускоряет</td><td>индекс</td><td>сжатие, сортировка, пропуск блоков</td></tr></table>
+<h3>Postgres или Oracle?</h3><p><b>Postgres.</b> Он бесплатный и есть в каждом облаке. Oracle встретишь у крупных клиентов с SAP, банков и старых систем. Транзакции, блокировки и индексы ты перенесёшь туда из Postgres.</p>
+<h3>Что происходит при заказе</h3><p>Одна транзакция: блокировка товара → проверка остатка → заказ → событие в <code>outbox</code>. Relay потом отправляет событие в Kafka.</p>
+<pre><code>cd "$(git rev-parse --show-toplevel)"/k8s-lab-shop
+open -a PyCharm oltp-lab/STEPS.md app/orders.py
+make psql</code></pre>
+<div class="q" data-q="Почему API не отправляет событие в Kafka сразу после записи заказа?" data-o="Kafka слишком медленная|0|Kafka быстрая. Дело в надёжности.;Между двумя записями pod может упасть|1|Заказ останется без события, и аналитика разойдётся с базой. Outbox пишет оба факта одной транзакцией.;API не умеет писать в Kafka|0|Умеет, но общей транзакции с Postgres нет."></div></section>
+
+<section id="scale"><h2>6. Масштабирование</h2>
+<p>API не хранит состояние в памяти. Поэтому любой pod отвечает на любой запрос, и копии можно добавлять.</p>
+<p><b>Узкое место потом переезжает в базу.</b> 8 pods × 5 соединений = 40 из 100 доступных. Дальше помогают PgBouncer, read replicas, кэш.</p>
+<pre><code>cd "$(git rev-parse --show-toplevel)"/k8s-lab-shop
+make load SECONDS_LOAD=90 RATE=120</code></pre><pre><code>kubectl -n shop get hpa,pods -w</code></pre>
+<p>Магазин: <a href="http://shop.localhost:8080">shop.localhost:8080</a></p>
+<div class="q" data-q="HPA поднял 8 pods, но ответы всё равно медленные. CPU у pods низкий. Где искать?" data-o="Добавить ещё pods|0|CPU свободен, значит pods чего-то ждут.;В базе: блокировки, соединения, индексы|1|Низкий CPU и долгий ответ означают ожидание. Обычно ждут Postgres.;В балансере|0|Он редко бывает узким местом на таком объёме."></div></section>
+
+<section id="olap"><h2>7. OLAP: ClickHouse и dbt</h2>
+<p>ClickHouse сам читает Kafka. Materialized view кладёт события в таблицу. dbt строит факты и витрины.</p>
+<p><b>Дубликаты.</b> Kafka может прислать событие дважды. <code>ReplacingMergeTree</code> и чтение с <code>FINAL</code> оставляют одно.</p>
+<table><tr><th></th><th>ClickHouse</th><th>Databricks</th></tr><tr><td>Силён</td><td>быстрые ответы, свежие данные, дашборды в продукте</td><td>большие ETL, ML, governance, много команд</td></tr><tr><td>Слабее</td><td>частые UPDATE, сложные большие join</td><td>ответы за миллисекунды</td></tr></table>
+<pre><code>cd "$(git rev-parse --show-toplevel)"/k8s-lab-analytics
+make query
+open -a PyCharm STEPS.md compare/STEPS.md</code></pre>
+<div class="q" data-q="Почему сумма по одной колонке быстрее в ClickHouse, чем в Postgres?" data-o="Он держит всё в памяти|0|Данные лежат на диске, как и в Postgres.;Он читает только нужную колонку, и она сжата|1|Postgres читает строки целиком. ClickHouse берёт с диска малую часть байтов и считает их блоками.;У него лучше индексы|0|Для полной суммы индекс не помогает."></div></section>
+
+<section id="airflow"><h2>8. Airflow на Kubernetes</h2>
+<p>Airflow не считает данные сам. Он создаёт pod для каждой dbt-модели, читает его логи и ставит статус. Так работают многие крупные команды.</p>
+<table><tr><th>Плюс</th><th>Цена</th></tr><tr><td>у каждой модели свои memory и CPU</td><td>несколько секунд старта на pod</td></tr><tr><td>упавшая модель не мешает другим</td><td>много pods, нужны limits</td></tr><tr><td>версия dbt живёт в image, не в Airflow</td><td>нужен build image на каждое изменение</td></tr></table>
+<pre><code>cd "$(git rev-parse --show-toplevel)"/k8s-lab-analytics
+make password
+make dag-run
+kubectl -n airflow get pods -w</code></pre>
+<p>Airflow: <a href="http://airflow.localhost:8080">airflow.localhost:8080</a>, пользователь <code>admin</code>. Первая строка <code>make password</code> это пароль Airflow, вторая ClickHouse.</p>
+<h3>Сломай сам</h3><pre><code>make dag-run MEMORY=64Mi</code></pre><p>Найди причину по алгоритму из блока 3.</p>
+<div class="q" data-q="Задача в Airflow висит в running, pod в статусе Pending. Кто виноват?" data-o="dbt|0|dbt ещё не запускался.;Scheduler Kubernetes не нашёл место|1|Смотри Events: Insufficient memory или cpu. Уменьши requests или число параллельных задач.;Scheduler Airflow|0|Он своё сделал: pod создан."></div></section>
+
+<section id="choice"><h2>9. Kubernetes или serverless Databricks</h2>
+<div class="wrap"><table><tr><th></th><th>Kubernetes</th><th>Databricks serverless</th></tr><tr><td>Запускает</td><td>любой контейнер</td><td>Spark, SQL, Python, ML</td></tr><tr><td>Чинит</td><td>ты или platform team</td><td>Databricks</td></tr><tr><td>Платишь</td><td>за nodes, даже пустые</td><td>за работу; единица дороже</td></tr><tr><td>Старт</td><td>сразу, если есть место</td><td>обычно быстрый, без своих машин</td></tr><tr><td>Контроль</td><td>полный</td><td>ограниченный</td></tr><tr><td>Перенос</td><td>любое облако</td><td>привязка к платформе</td></tr></table></div>
+<p><b>Правило.</b> Аналитика в маленькой команде: serverless. Сервисы 24/7, свои образы, строгий контроль сети: Kubernetes. Часто нужны оба.</p>
+<p><b>Что serverless не делает за тебя:</b> модель данных, clustering, skew, лишние join, инкрементальную загрузку, контроль стоимости.</p>
+<div class="q" data-q="Команда из 3 человек, 20 ежедневных ETL, один дашборд. Что выбрать?" data-o="Свой Kubernetes со Spark|0|Кластер займёт больше времени, чем данные.;Serverless Databricks|1|Нагрузка короткая и редкая. Платишь только за работу, чинить нечего.;ClickHouse на своих серверах|0|Он быстрый, но backup, обновления и доступы лягут на команду."></div></section>
+
+<section id="plan"><h2>10. Порядок занятий</h2>
+<table><tr><th>Занятие</th><th>Делай</th><th>Умеешь после</th></tr><tr><td>1</td><td>уроки 01–03</td><td>запустить и найти pod</td></tr><tr><td>2</td><td>уроки 04–08</td><td>прочитать любой YAML приложения</td></tr><tr><td>3</td><td>поломки 01–05</td><td>чинить падения</td></tr><tr><td>4</td><td>поломки 06–10</td><td>чинить сеть, probes, права</td></tr><tr><td>5</td><td>Terraform</td><td>читать plan без страха</td></tr><tr><td>6</td><td>Airflow, блок 8</td><td>разобрать упавшую dbt-модель</td></tr><tr><td>7</td><td>магазин и нагрузка</td><td>объяснить масштабирование</td></tr><tr><td>8</td><td>OLTP lab</td><td>объяснить lock и deadlock</td></tr><tr><td>9</td><td>ClickHouse и compare</td><td>выбрать базу под задачу</td></tr></table>
+<p>Мало времени? Сделай занятия 1–4 и 6: это работа с Airflow на Kubernetes.</p></section>
+
+<section id="ops"><h2>11. Включить, выключить, начать заново</h2>
+<p>Останови кластер, когда не учишься. Данные останутся.</p>
+<pre><code>cd "$(git rev-parse --show-toplevel)"
+make stop
+make start
+make status</code></pre>
+<p>После <code>make start</code> все сервисы готовы примерно через полторы минуты.</p>
+<p><b>С нуля.</b> Удали кластер и построй снова. Все данные лаборатории пропадут.</p>
+<pre><code>make -C k8s-lab-platform down
+make up</code></pre>
+<h3>Адреса</h3><table><tr><th>Что</th><th>Адрес</th><th>Логин</th></tr>
+<tr><td>Магазин</td><td><a href="http://shop.localhost:8080">shop.localhost:8080</a></td><td>не нужен</td></tr>
+<tr><td>Airflow</td><td><a href="http://airflow.localhost:8080">airflow.localhost:8080</a></td><td>admin</td></tr>
+<tr><td>ClickHouse</td><td><a href="http://clickhouse.localhost:8080/play">clickhouse.localhost:8080/play</a></td><td>analytics</td></tr>
+<tr><td>Airflow для vault</td><td><a href="http://vdwh-airflow.localhost:8080">vdwh-airflow.localhost:8080</a></td><td>admin, пароль отдельный</td></tr></table>
+<h3>Проект vault в Kubernetes</h3><p>Код лежит в репо <a href="https://github.com/aglivin/vault-lakehouse-migration/tree/feat/kubernetes-execution">vault-lakehouse-migration</a>, ветка <code>feat/kubernetes-execution</code>. Команды ниже загрузят твой ключ Snowflake в локальный кластер и запустят загрузку в Snowflake.</p>
+<pre><code>cd vault-lakehouse-migration/deploy/kubernetes
+make secret
+make run LOAD_DATE=2026-01-01
+make pods</code></pre>
+</section>
+</main>
+<script>
+const nav=document.getElementById('nav');
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}},set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+document.querySelectorAll('main section').forEach(s=>{
+ const a=document.createElement('a');a.href='#'+s.id;a.textContent=s.querySelector('h2').textContent;nav.append(a);
+ const l=document.createElement('label');l.className='fin';const c=document.createElement('input');c.type='checkbox';c.checked=get('k8slab-'+s.id)==='1';
+ const f=()=>a.classList.toggle('done',c.checked);c.onchange=()=>{set('k8slab-'+s.id,c.checked?'1':'0');f()};f();l.append(c,' сделано');s.append(l)});
+document.querySelectorAll('.q').forEach(q=>{const b=document.createElement('b');b.textContent='Вопрос. '+q.dataset.q;q.append(b);
+ q.dataset.o.split(';').map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]).forEach(o=>{const[t,ok,why]=o.split('|');const e=document.createElement('button');e.textContent=t;
+  e.onclick=()=>{if(e.className)return;e.className=ok==='1'?'r':'w';const w=document.createElement('span');w.className='why';w.textContent=(ok==='1'?'Верно. ':'Нет. ')+why;e.append(w)};q.append(e)})});
+document.querySelectorAll('pre').forEach(p=>{const b=document.createElement('button');b.textContent='Копировать';const t=p.textContent;
+ b.onclick=async()=>{try{await navigator.clipboard.writeText(t);b.textContent='Готово'}catch{b.textContent='Выдели сам'}setTimeout(()=>b.textContent='Копировать',1200)};p.append(b)});
+</script></body></html>
