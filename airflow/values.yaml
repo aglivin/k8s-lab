@@ -1,0 +1,95 @@
+executor: KubernetesExecutor
+airflowVersion: 3.2.2
+enableServiceLinks: false
+
+images:
+  airflow:
+    repository: airflow-lab
+    tag: 0.1.0
+    pullPolicy: IfNotPresent
+  pod_template:
+    repository: airflow-lab
+    tag: 0.1.0
+
+env:
+  - name: AIRFLOW__COSMOS__ENABLE_TELEMETRY
+    value: "False"
+
+config:
+  core:
+    parallelism: 6
+  api:
+    base_url: http://airflow.localhost:8080
+    workers: 1
+
+fernetKeySecretName: airflow-secrets
+apiSecretKeySecretName: airflow-secrets
+jwtSecretName: airflow-secrets
+data:
+  metadataSecretName: airflow-secrets
+
+postgresql:
+  enabled: false
+statsd:
+  enabled: false
+triggerer:
+  enabled: false
+
+createUserJob:
+  env:
+    - name: ADMIN_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: airflow-secrets
+          key: admin-password
+  args:
+    - bash
+    - -c
+    - >-
+      airflow users create --role Admin --username admin --email admin@example.com
+      --firstname Lab --lastname Admin --password "$ADMIN_PASSWORD"
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
+migrateDatabaseJob:
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
+scheduler:
+  logGroomerSidecar:
+    enabled: false
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {memory: 1Gi}
+
+dagProcessor:
+  logGroomerSidecar:
+    enabled: false
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {memory: 1Gi}
+
+apiServer:
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {memory: 1536Mi}
+
+workers:
+  kubernetes:
+    resources:
+      requests: {cpu: 100m, memory: 512Mi}
+      limits: {memory: 1Gi}
+
+logs:
+  persistence:
+    enabled: true
+    existingClaim: airflow-logs
+
+ingress:
+  apiServer:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - name: airflow.localhost
