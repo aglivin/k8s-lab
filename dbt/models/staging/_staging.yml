@@ -1,0 +1,21 @@
+sources:
+  - name: shop
+    schema: shop
+    tables:
+      - name: raw_order_events
+        description: Order events from the Kafka topic shop.orders.v1. The same event can be here twice for a short time.
+
+models:
+  - name: stg_order_events
+    description: One row per event. Duplicates are removed.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [order_created, order_paid]
+
+  - name: stg_order_items
+    description: One row per order and product.

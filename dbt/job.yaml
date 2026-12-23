@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dbt-build
+  namespace: analytics
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: dbt
+          image: dbt-shop:0.1.0
+          command: ["dbt", "build"]
+          env:
+            - name: CLICKHOUSE_USER
+              valueFrom:
+                secretKeyRef: {name: clickhouse-credentials, key: username}
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: clickhouse-credentials, key: password}
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 512Mi

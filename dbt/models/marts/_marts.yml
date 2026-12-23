@@ -1,0 +1,31 @@
+models:
+  - name: fct_orders
+    description: One row per order with payment status and revenue.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: fct_order_items
+    description: One row per order and product.
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+
+  - name: mart_daily_revenue
+    description: Paid revenue per payment day, country and category. Do not add up paid_orders over categories, one order can have several categories.
+    columns:
+      - name: revenue_date
+        data_tests: [not_null]
+      - name: revenue_cents
+        data_tests: [not_null]
+
+  - name: mart_order_funnel
+    description: Created and paid orders per day and country.
+    columns:
+      - name: created_orders
+        data_tests: [not_null]

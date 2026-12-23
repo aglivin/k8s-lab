@@ -1,0 +1,12 @@
+shop:
+  target: lab
+  outputs:
+    lab:
+      type: clickhouse
+      driver: http
+      host: "{{ env_var('CLICKHOUSE_HOST', 'clickhouse.analytics.svc.cluster.local') }}"
+      port: 8123
+      user: "{{ env_var('CLICKHOUSE_USER', 'analytics') }}"
+      password: "{{ env_var('CLICKHOUSE_PASSWORD', '') }}"
+      schema: marts
+      threads: 1
