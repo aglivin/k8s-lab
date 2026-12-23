@@ -2,6 +2,8 @@
 
 A data platform on a local Kubernetes cluster, built to learn by hand: a shop that scales, events in Kafka, analytics in ClickHouse, and Airflow with one pod per dbt model. All data is synthetic.
 
+**[▶ Open the runbook: English and Russian](https://aglivin.github.io/k8s-lab/)** · [RUNBOOK.md](RUNBOOK.md) · [RUNBOOK.ru.md](RUNBOOK.ru.md)
+
 ```mermaid
 flowchart LR
     B[Browser] --> T[Traefik<br/>load balancer] --> A[Shop API<br/>2 to 8 pods] --> P[(Postgres<br/>OLTP)]
@@ -45,7 +47,7 @@ The exercises are in Russian.
 4. [Shop, load and autoscaling](k8s-lab-shop/STEPS.md), [Postgres locks and indexes](k8s-lab-shop/oltp-lab/STEPS.md)
 5. [ClickHouse, dbt and Airflow](k8s-lab-analytics/STEPS.md), [Postgres compared with ClickHouse](k8s-lab-analytics/compare/STEPS.md)
 
-The guide with theory and quizzes is [`docs/k8s-lab-guide-ru.html`](docs/k8s-lab-guide-ru.html). Download it and open it in a browser.
+[Guide with theory and quizzes](https://aglivin.github.io/k8s-lab/k8s-lab-guide-ru.html), in Russian.
 
 This is a lab, not a production setup: one replica per database, no TLS, no backups.
 
