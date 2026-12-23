@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: b01-image
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: app
+      image: nginx:1.29.0-alpin

@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: b07-web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: b07-web
+  template:
+    metadata:
+      labels:
+        app: b07-web
+    spec:
+      containers:
+        - name: web
+          image: traefik/whoami:v1.11.0
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: b07-web
+spec:
+  selector:
+    app: b07-web
+  ports:
+    - port: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: b07-web-client
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: client
+      image: busybox:1.37.0
+      command: ["sleep", "3600"]

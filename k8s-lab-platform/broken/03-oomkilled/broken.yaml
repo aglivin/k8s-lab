@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: b03-oom
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: app
+      image: busybox:1.37.0
+      command:
+        - sh
+        - -c
+        - |
+          echo "loading 60 MB into memory"
+          head -c 62914560 /dev/zero | tail > /dev/null
+          echo "done"
+          sleep 3600
+      resources:
+        requests:
+          memory: 32Mi
+        limits:
+          memory: 32Mi

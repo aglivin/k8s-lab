@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: b08-slow
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: app
+      image: busybox:1.37.0
+      command:
+        - sh
+        - -c
+        - |
+          echo "warming up for 20 seconds"
+          sleep 20
+          touch /tmp/ok
+          echo "started"
+          sleep 3600
+      livenessProbe:
+        exec:
+          command: ["cat", "/tmp/ok"]
+        periodSeconds: 3
+        failureThreshold: 2
