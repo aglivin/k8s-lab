@@ -1,0 +1,8 @@
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+__pycache__/
+.venv/
+.idea/
+.DS_Store
