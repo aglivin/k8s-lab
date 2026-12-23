@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: relay
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: relay
+  template:
+    metadata:
+      labels:
+        app: relay
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: relay
+          image: shop-api:0.1.0
+          command: ["python", "-m", "app.relay"]
+          env:
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: kafka.streaming.svc.cluster.local:9092}
+            - {name: PGHOST, value: postgres.shop.svc.cluster.local}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: {name: postgres-credentials, key: username}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: postgres-credentials, key: password}
+            - name: PGDATABASE
+              valueFrom:
+                secretKeyRef: {name: postgres-credentials, key: database}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
